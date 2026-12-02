@@ -348,6 +348,15 @@ function renderDayline() {
   });
 }
 
+const shortDateFormatter = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+
+function formatTargetDateLabel(dateStr) {
+  if (!dateStr) return "Unscheduled";
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const dateObj = new Date(year, month - 1, day);
+  return Number.isNaN(dateObj.getTime()) ? "Unscheduled" : `For ${shortDateFormatter.format(dateObj)}`;
+}
+
 function renderInbox() {
   const list = document.querySelector("#inbox-list");
   list.replaceChildren();
@@ -372,7 +381,12 @@ function renderInbox() {
     const del = buildRowDeleteButton(task);
     const check = buildCheckButton(task);
 
-    item.append(title, makeElement("span", "unscheduled-label", "Unscheduled"), del, check);
+    item.append(
+      title,
+      makeElement("span", "unscheduled-label", formatTargetDateLabel(task.targetDate)),
+      del,
+      check,
+    );
     list.append(item);
   });
 }
@@ -454,13 +468,68 @@ const flipSlots = {
   s1: document.querySelector('[data-slot="s1"]'),
   s2: document.querySelector('[data-slot="s2"]'),
 };
+const clockSrText = document.querySelector("#clock-sr-text");
+const flipCardStates = new Map();
+
+/**
+ * Hydrates a split-flap card with static top/bottom halves and two animated
+ * 3D folding flaps so digit transitions physically flip top-to-bottom.
+ */
+function ensureFlipCard(card, initialDigit) {
+  if (flipCardStates.has(card)) return flipCardStates.get(card);
+
+  const top = makeElement("span", "flip-half flip-top");
+  const topSpan = makeElement("span", "", initialDigit);
+  top.append(topSpan);
+
+  const bottom = makeElement("span", "flip-half flip-bottom");
+  const bottomSpan = makeElement("span", "", initialDigit);
+  bottom.append(bottomSpan);
+
+  const flapTop = makeElement("span", "flip-flap flip-flap-top");
+  const flapTopSpan = makeElement("span", "", initialDigit);
+  flapTop.append(flapTopSpan);
+
+  const flapBottom = makeElement("span", "flip-flap flip-flap-bottom");
+  const flapBottomSpan = makeElement("span", "", initialDigit);
+  flapBottom.append(flapBottomSpan);
+
+  card.replaceChildren(top, bottom, flapTop, flapBottom);
+  const state = {
+    current: initialDigit,
+    topSpan,
+    bottomSpan,
+    flapTopSpan,
+    flapBottomSpan,
+    timer: null,
+  };
+  flipCardStates.set(card, state);
+  return state;
+}
 
 function updateFlipDigit(slotElement, nextValue) {
-  if (!slotElement || slotElement.textContent === nextValue) return;
-  slotElement.textContent = nextValue;
+  if (!slotElement) return;
+  const state = ensureFlipCard(slotElement, nextValue);
+  if (state.current === nextValue) return;
+
+  window.clearTimeout(state.timer);
+  const prevValue = state.current;
+  state.current = nextValue;
+
+  state.flapTopSpan.textContent = prevValue;
+  state.topSpan.textContent = nextValue;
+  state.bottomSpan.textContent = prevValue;
+  state.flapBottomSpan.textContent = nextValue;
+
   slotElement.classList.remove("is-flipping");
   void slotElement.offsetWidth;
   slotElement.classList.add("is-flipping");
+
+  state.timer = window.setTimeout(() => {
+    state.bottomSpan.textContent = nextValue;
+    state.flapTopSpan.textContent = nextValue;
+    slotElement.classList.remove("is-flipping");
+  }, 420);
 }
 
 function tickClock() {
@@ -475,6 +544,7 @@ function tickClock() {
   updateFlipDigit(flipSlots.m2, mm[1]);
   updateFlipDigit(flipSlots.s1, ss[0]);
   updateFlipDigit(flipSlots.s2, ss[1]);
+  if (clockSrText) clockSrText.textContent = `${hh}:${mm}:${ss}`;
 
   /* Refresh countdown labels ("In X hours and Y minutes") once per minute */
   const currentMinuteKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${hh}-${mm}`;
@@ -516,7 +586,7 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
     startInput.value = formatLocalTimeInput(task.schedule.startAt);
     endInput.value = formatLocalTimeInput(task.schedule.endAt);
   } else {
-    dateInput.value = "";
+    dateInput.value = task?.targetDate ?? "";
     startInput.value = "";
     endInput.value = "";
   }
@@ -588,7 +658,7 @@ taskForm.addEventListener("submit", async (event) => {
     return;
   }
 
-  const { title, schedule } = validation.value;
+  const { title, schedule, targetDate } = validation.value;
   if (schedule && schedule.startAt < Date.now()) {
     if (!window.confirm("This time is in the past. Save it anyway?")) return;
   }
@@ -603,6 +673,7 @@ taskForm.addEventListener("submit", async (event) => {
         ...existing,
         title,
         schedule,
+        targetDate,
         status: existing.status === "archived" ? "open" : existing.status,
         updatedAt: now,
       }
@@ -611,6 +682,7 @@ taskForm.addEventListener("submit", async (event) => {
         title,
         status: "open",
         schedule,
+        targetDate,
         createdAt: now,
         updatedAt: now,
         completedAt: null,

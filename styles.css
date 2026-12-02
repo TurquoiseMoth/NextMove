@@ -31,9 +31,14 @@
   --space-5: 24px;
   --space-6: 32px;
   --nav-width: 232px;
+  --text-display: clamp(28px, 3vw, 36px);
+  --text-big: 22px;
+  --text-medium: 16px;
+  --text-small: 13px;
   --font-ui: "Roboto", "IBM Plex Sans", "Source Sans 3", "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", "Consolas", "Liberation Mono", monospace;
   font-family: var(--font-ui);
+  font-size: var(--text-medium);
 }
 
 :root[data-theme="dark"] {
@@ -113,7 +118,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   border: 0; border-radius: var(--radius-md);
   background: transparent;
   color: var(--text);
-  font-size: 17px; font-weight: 800; letter-spacing: -0.02em;
+  font-size: var(--text-medium); font-weight: 800; letter-spacing: -0.02em;
   cursor: pointer; text-align: left;
   transition: background-color 140ms ease;
 }
@@ -142,7 +147,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   width: 100%; min-height: 48px; border: 0; border-radius: var(--radius-md);
   background: transparent; display: flex; align-items: center; gap: 12px;
   padding: 0 12px; cursor: pointer; text-align: left;
-  color: var(--muted); font-weight: 650;
+  color: var(--muted); font-size: var(--text-medium); font-weight: 650;
   transition: background-color 140ms ease, color 140ms ease;
 }
 .nav-item svg, .nav-settings svg {
@@ -162,7 +167,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   min-height: 44px; margin-bottom: 14px; padding: 0 12px 0 10px;
   border: 1px solid var(--line); border-radius: var(--radius-md);
   background: var(--surface); color: var(--text);
-  font-size: 14px; font-weight: 750; cursor: pointer;
+  font-size: var(--text-small); font-weight: 750; cursor: pointer;
   box-shadow: var(--shadow);
 }
 .sidebar-reopen[hidden] { display: none; }
@@ -200,7 +205,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .day-name {
   margin: 0 0 6px;
   color: var(--accent);
-  font-size: 14px;
+  font-size: var(--text-medium);
   line-height: 1.2;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -208,7 +213,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 .eyebrow {
   margin: 0 0 5px; color: var(--muted);
-  font-size: 12px; line-height: 1; font-weight: 750;
+  font-size: var(--text-small); line-height: 1; font-weight: 750;
   letter-spacing: 0.11em; text-transform: uppercase;
 }
 .date-heading-row {
@@ -219,7 +224,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 .date-heading-row h1, .placeholder-header h1 {
   margin: 0;
-  font-size: clamp(30px, 3.2vw, 40px);
+  font-size: var(--text-display);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -0.035em;
@@ -245,7 +250,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .today-jump-button {
   min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-sm);
   background: transparent; color: var(--accent);
-  font-size: 13px; font-weight: 750; cursor: pointer;
+  font-size: var(--text-small); font-weight: 750; cursor: pointer;
 }
 .today-jump-button:hover { background: var(--accent-soft); }
 .today-jump-button[hidden] { display: none; }
@@ -277,12 +282,12 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 .flip-card {
   position: relative;
-  width: 26px;
-  height: 38px;
+  width: 28px;
+  height: 40px;
   perspective: 240px;
   border-radius: 6px;
   color: var(--clock-text);
-  font-size: 20px;
+  font-size: var(--text-big);
   font-weight: 750;
   line-height: 1;
   box-shadow: 0 3px 8px rgba(8, 15, 28, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -359,13 +364,13 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .flip-group-sec .flip-card {
   width: 22px;
   height: 32px;
-  font-size: 16px;
+  font-size: var(--text-medium);
   opacity: 0.94;
 }
 .flip-colon {
   color: var(--muted);
   font-weight: 800;
-  font-size: 15px;
+  font-size: var(--text-medium);
   line-height: 1;
   padding-bottom: 2px;
 }
@@ -398,7 +403,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   color: var(--accent);
 }
 #next-move-heading {
-  font-size: 14px;
+  font-size: var(--text-small);
   font-weight: 850;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -422,7 +427,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .next-move-task > div { min-width: 0; }
 .next-move-task h2 {
   margin: 4px 0 0;
-  font-size: 21px;
+  font-size: var(--text-medium);
   font-weight: 760;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -431,14 +436,14 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .next-move-task time {
   white-space: nowrap;
   color: var(--warning);
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
 .state-label {
   margin: 0;
   color: var(--accent);
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 750;
 }
 .state-label span {
@@ -447,7 +452,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   background: var(--accent); vertical-align: 1px;
 }
 
-/* Today's Dayline (heading bigger than next-move content, count slightly bigger) */
+/* Today's Dayline (Big heading > Medium next-move content, Medium count > Small meta) */
 .dayline-section { padding-top: 28px; }
 .section-heading {
   min-height: 46px;
@@ -459,27 +464,28 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 }
 .dayline-section .section-heading h2 {
   margin: 0;
-  font-size: 25px;
+  font-size: var(--text-big);
   font-weight: 800;
   letter-spacing: -0.025em;
 }
 #dayline-count {
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-medium);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 .inbox-column .section-heading h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: var(--text-big);
   font-weight: 780;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 #inbox-count {
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .dayline { margin: 0; padding: 0; list-style: none; }
@@ -565,14 +571,14 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--text-small);
   font-weight: 700;
   vertical-align: middle;
 }
 
 .dayline-item time {
   align-self: start; margin-top: 31px;
-  color: var(--muted); font-size: 13px; font-weight: 600;
+  color: var(--muted); font-size: var(--text-small); font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .is-completed time { color: var(--completed); text-decoration: line-through; }
@@ -594,7 +600,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   align-self: end; min-height: 38px;
   border: 0; background: transparent; padding: 6px 0 2px;
   text-align: left; cursor: pointer;
-  font-size: 16px; font-weight: 720;
+  font-size: var(--text-medium); font-weight: 720;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
@@ -602,7 +608,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .task-state {
   grid-column: 1; grid-row: 2;
   align-self: start;
-  color: var(--muted); font-size: 12px; line-height: 18px;
+  color: var(--muted); font-size: var(--text-small); line-height: 1.4;
   padding-bottom: 6px;
 }
 .row-delete-button {
@@ -712,11 +718,11 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .inbox-list .task-title {
   grid-column: 1; grid-row: 1;
   min-height: 32px; padding: 4px 0 2px; align-self: end;
-  font-size: 15px;
+  font-size: var(--text-medium);
 }
 .unscheduled-label {
   grid-column: 1; grid-row: 2;
-  color: var(--muted); font-size: 12px; padding-bottom: 2px;
+  color: var(--muted); font-size: var(--text-small); padding-bottom: 2px;
 }
 .inbox-list .row-delete-button { grid-column: 2; grid-row: 1 / 3; }
 .inbox-list .check-button { grid-column: 3; grid-row: 1 / 3; }
@@ -737,7 +743,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   color: #ffffff;
   box-shadow: var(--shadow-accent);
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  font-size: 15px; font-weight: 750; letter-spacing: -0.01em;
+  font-size: var(--text-medium); font-weight: 750; letter-spacing: -0.01em;
   cursor: pointer;
   transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;
 }
@@ -758,7 +764,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   border: 1px solid rgba(255, 255, 255, 0.35);
   color: #ffffff;
   font-family: var(--font-mono);
-  font-size: 12px; font-weight: 700;
+  font-size: var(--text-small); font-weight: 700;
 }
 
 .live-region { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -770,7 +776,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   padding: 12px 4px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-small);
 }
 .inbox-empty, .history-empty { border-bottom: 0; }
 
@@ -795,9 +801,9 @@ dialog::backdrop { background: rgba(16, 22, 32, 0.52); }
   gap: 16px;
   margin-bottom: 20px;
 }
-.dialog-header h2 { margin: 0; font-size: 24px; letter-spacing: -0.03em; }
+.dialog-header h2 { margin: 0; font-size: var(--text-big); letter-spacing: -0.03em; }
 .form-field { display: grid; gap: 7px; }
-.form-field label { font-size: 12px; font-weight: 750; color: var(--muted); }
+.form-field label { font-size: var(--text-small); font-weight: 750; color: var(--muted); }
 .form-field input {
   width: 100%;
   min-height: 48px;
@@ -817,7 +823,7 @@ dialog::backdrop { background: rgba(16, 22, 32, 0.52); }
   min-height: 20px;
   margin: 10px 0 0;
   color: var(--danger);
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 700;
 }
 .dialog-actions {
@@ -862,11 +868,11 @@ dialog::backdrop { background: rgba(16, 22, 32, 0.52); }
 }
 .settings-section-head h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-medium);
   font-weight: 780;
 }
-.settings-hint { font-size: 12px; color: var(--muted); }
-.settings-clear-btn { min-height: 36px; padding: 0 10px; font-size: 12px; }
+.settings-hint { font-size: var(--text-small); color: var(--muted); }
+.settings-clear-btn { min-height: 36px; padding: 0 10px; font-size: var(--text-small); }
 
 .theme-segmented {
   display: grid;
@@ -914,13 +920,13 @@ dialog::backdrop { background: rgba(16, 22, 32, 0.52); }
 .history-title {
   display: block;
   font-weight: 700;
-  font-size: 14px;
+  font-size: var(--text-medium);
   overflow-wrap: anywhere;
 }
 .history-time {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--text-small);
   color: var(--muted);
 }
 .backup-actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -967,7 +973,7 @@ dialog::backdrop { background: rgba(16, 22, 32, 0.52); }
   color: var(--danger);
   padding: 12px 16px;
   box-shadow: var(--shadow);
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 700;
 }
 .storage-banner[hidden] { display: none; }
@@ -987,7 +993,12 @@ dialog::backdrop { background: rgba(16, 22, 32, 0.52); }
 }
 
 @media (max-width: 720px) {
-  :root { --nav-width: 0px; }
+  :root {
+    --nav-width: 0px;
+    --text-big: 20px;
+    --text-medium: 15px;
+    --text-small: 12px;
+  }
   .desktop-nav, .sidebar-reopen { display: none; }
   .main-content {
     width: 100%; margin: 0;
@@ -1002,23 +1013,19 @@ dialog::backdrop { background: rgba(16, 22, 32, 0.52); }
   }
   .mobile-settings-btn { display: grid; }
   .flip-clock { padding: 5px 8px; }
-  .flip-card { width: 22px; height: 32px; font-size: 16px; }
+  .flip-card { width: 22px; height: 32px; }
   .flip-group-sec, .flip-colon-sec { display: none; }
   .next-move {
     gap: 6px;
     padding: 14px 16px;
   }
-  .next-move-task h2 { font-size: 18px; }
   .dayline-section { padding-top: 20px; }
-  .dayline-section .section-heading h2 { font-size: 22px; }
   .dayline-item { grid-template-columns: 32px 54px minmax(0, 1fr); }
   .dayline-item::before { left: 15px; }
   .waypoint { margin-left: 9.5px; }
   .is-current .waypoint { margin-left: 7.5px; }
   .dayline-item.is-subbranch::after { left: 15px; width: 12px; }
   .dayline-item.is-subbranch .waypoint { margin-left: 22px; }
-  .dayline-item time { font-size: 12px; }
-  .task-title { font-size: 15px; }
   .row-delete-button { opacity: 0.75; }
   .inbox-column { padding: 16px; }
   .mobile-nav {
@@ -1032,7 +1039,7 @@ dialog::backdrop { background: rgba(16, 22, 32, 0.52); }
     border: 0; background: transparent; color: var(--muted);
     min-width: 44px; min-height: 56px; display: grid;
     place-items: center; align-content: center; gap: 3px;
-    font-size: 10px; font-weight: 700; cursor: pointer;
+    font-size: var(--text-small); font-weight: 700; cursor: pointer;
   }
   .mobile-nav-item svg {
     width: 22px; height: 22px; fill: none;

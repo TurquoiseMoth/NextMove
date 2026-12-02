@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#F3F6FB">
+    <title>NextMove</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <div class="app-shell" id="app-shell">
+      <aside class="desktop-nav" id="desktop-nav" aria-label="Primary navigation">
+        <button class="brand" id="sidebar-toggle" type="button" aria-label="Close navigation sidebar" aria-expanded="true" title="Close sidebar">
+          <span class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+          <span class="brand-text">NextMove</span>
+        </button>
+
+        <nav class="nav-list" aria-label="App sections">
+          <button class="nav-item is-active" type="button" data-tab="today" aria-current="page">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7.5h16M7 3v4.5M17 3v4.5M5 11h3v3H5zm5.5 0h3v3h-3zm5.5 0h3v3h-3M5 16h3v3H5zm5.5 0h3v3h-3zm5.5 0h3v3h-3z"/></svg>
+            <span>Today</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="calendar">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 9h18M8 13h3M8 17h8"/></svg>
+            <span>Calendar</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="focus">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>
+            <span>Focus</span>
+          </button>
+          <button class="nav-item" type="button" data-tab="review">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V9m5 10V5m5 14v-7m5 7V7"/><path d="M3 19h18"/></svg>
+            <span>Review</span>
+          </button>
+
+          <button class="nav-settings" id="open-settings" type="button" aria-label="Open settings">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
+            <span>Settings</span>
+          </button>
+        </nav>
+      </aside>
+
+      <main id="main-content" class="main-content" tabindex="-1">
+        <button class="sidebar-reopen" id="sidebar-reopen" type="button" aria-label="Open navigation sidebar" title="Open sidebar" hidden>
+          <span class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+          <span>NextMove</span>
+        </button>
+
+        <section class="tab-panel is-active" id="today-panel" data-panel="today" aria-labelledby="today-heading">
+          <header class="date-header">
+            <div class="date-title-block">
+              <p class="day-name" id="day-name">Tuesday</p>
+              <div class="date-heading-row">
+                <h1 id="today-heading">1 December</h1>
+                <div class="date-nav-controls" role="group" aria-label="Change displayed date">
+                  <button class="icon-button" type="button" aria-label="Previous day" id="previous-day">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14 7-5 5 5 5"/></svg>
+                  </button>
+                  <button class="today-jump-button" type="button" id="jump-today" hidden>Today</button>
+                  <button class="icon-button" type="button" aria-label="Next day" id="next-day">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m10 7 5 5-5 5"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="header-tools">
+              <div class="flip-clock" id="flip-clock" aria-label="Current time" aria-live="off">
+                <span class="live-region" id="clock-sr-text">00:00:00</span>
+                <div class="flip-group" data-unit="hours" aria-hidden="true">
+                  <span class="flip-card" data-slot="h1">0</span>
+                  <span class="flip-card" data-slot="h2">0</span>
+                </div>
+                <span class="flip-colon" aria-hidden="true">:</span>
+                <div class="flip-group" data-unit="minutes" aria-hidden="true">
+                  <span class="flip-card" data-slot="m1">0</span>
+                  <span class="flip-card" data-slot="m2">0</span>
+                </div>
+                <span class="flip-colon flip-colon-sec" aria-hidden="true">:</span>
+                <div class="flip-group flip-group-sec" data-unit="seconds" aria-hidden="true">
+                  <span class="flip-card" data-slot="s1">0</span>
+                  <span class="flip-card" data-slot="s2">0</span>
+                </div>
+              </div>
+
+              <button class="icon-button mobile-settings-btn" id="mobile-settings-btn" type="button" aria-label="Open settings">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="today-grid">
+            <div class="primary-column">
+              <section class="next-move" aria-labelledby="next-move-heading">
+                <div class="next-move-label">
+                  <span id="next-move-heading">What's Next?</span>
+                </div>
+                <div class="next-move-task" id="next-move-task"></div>
+              </section>
+
+              <section class="dayline-section" aria-labelledby="dayline-heading">
+                <div class="section-heading">
+                  <h2 id="dayline-heading">Today's Dayline</h2>
+                  <span id="dayline-count">0 tasks</span>
+                </div>
+                <ol class="dayline" id="dayline" aria-label="Today's scheduled tasks"></ol>
+              </section>
+            </div>
+
+            <aside class="inbox-column" aria-labelledby="inbox-heading">
+              <div class="section-heading">
+                <h2 id="inbox-heading">Things to remember</h2>
+                <span id="inbox-count">0 open</span>
+              </div>
+              <ul class="inbox-list" id="inbox-list"></ul>
+            </aside>
+          </div>
+        </section>
+
+        <section class="tab-panel placeholder-panel" id="calendar-panel" data-panel="calendar" aria-labelledby="calendar-heading" hidden>
+          <header class="placeholder-header"><p class="eyebrow">Schedule</p><h1 id="calendar-heading">Calendar</h1></header>
+          <div class="placeholder-body"><span class="route-glyph" aria-hidden="true"></span><p>One-day calendar workspace.</p></div>
+        </section>
+        <section class="tab-panel placeholder-panel" id="focus-panel" data-panel="focus" aria-labelledby="focus-heading" hidden>
+          <header class="placeholder-header"><p class="eyebrow">Work session</p><h1 id="focus-heading">Focus</h1></header>
+          <div class="placeholder-body"><span class="route-glyph" aria-hidden="true"></span><p>Focus timer workspace.</p></div>
+        </section>
+        <section class="tab-panel placeholder-panel" id="review-panel" data-panel="review" aria-labelledby="review-heading" hidden>
+          <header class="placeholder-header"><p class="eyebrow">Activity</p><h1 id="review-heading">Review</h1></header>
+          <div class="placeholder-body"><span class="route-glyph" aria-hidden="true"></span><p>Recent focus and task history.</p></div>
+        </section>
+      </main>
+
+      <nav class="mobile-nav" aria-label="Primary navigation">
+        <button class="mobile-nav-item is-active" type="button" data-tab="today" aria-current="page">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7.5h16M7 3v4.5M17 3v4.5M5 11h3v3H5zm5.5 0h3v3h-3zm5.5 0h3v3h-3M5 16h3v3H5zm5.5 0h3v3h-3zm5.5 0h3v3h-3z"/></svg>
+          <span>Today</span>
+        </button>
+        <button class="mobile-nav-item" type="button" data-tab="calendar">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 9h18"/></svg>
+          <span>Calendar</span>
+        </button>
+        <button class="mobile-nav-item" type="button" data-tab="focus">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>
+          <span>Focus</span>
+        </button>
+        <button class="mobile-nav-item" type="button" data-tab="review">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V9m5 10V5m5 14v-7m5 7V7"/><path d="M3 19h18"/></svg>
+          <span>Review</span>
+        </button>
+      </nav>
+    </div>
+
+    <button class="capture-button" type="button" id="capture-button" aria-label="Add a task (Shortcut: N)" aria-keyshortcuts="n" title="Add a task (N)">
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M12 5.5v13M5.5 12h13"/>
+      </svg>
+      <span class="capture-label">New task</span>
+      <kbd class="capture-kbd" aria-hidden="true">N</kbd>
+    </button>
+
+    <dialog class="task-dialog" id="task-dialog" aria-labelledby="task-dialog-title">
+      <form id="task-form" novalidate>
+        <header class="dialog-header">
+          <div>
+            <p class="eyebrow" id="task-dialog-kicker" hidden></p>
+            <h2 id="task-dialog-title">Add a task</h2>
+          </div>
+          <button class="icon-button" type="button" id="close-task-dialog" aria-label="Close task editor">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg>
+          </button>
+        </header>
+
+        <div class="form-field">
+          <label for="task-title">Task title</label>
+          <input id="task-title" name="title" type="text" maxlength="161" autocomplete="off" placeholder="What needs doing?" required>
+        </div>
+        <div class="schedule-fields">
+          <div class="form-field">
+            <label for="task-date">Date</label>
+            <input id="task-date" name="date" type="date">
+          </div>
+          <div class="form-field">
+            <label for="task-start">Start time</label>
+            <input id="task-start" name="startTime" type="time">
+          </div>
+          <div class="form-field">
+            <label for="task-end">End time</label>
+            <input id="task-end" name="endTime" type="time">
+          </div>
+        </div>
+        <p class="form-error" id="task-form-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button class="text-button danger-button" type="button" id="delete-task" hidden>Delete</button>
+          <span class="dialog-action-spacer"></span>
+          <button class="text-button" type="button" id="cancel-task">Cancel</button>
+          <button class="primary-button" type="submit" id="save-task">Save task</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-dialog-title">
+      <header class="dialog-header">
+        <div>
+          <p class="eyebrow">Preferences &amp; History</p>
+          <h2 id="settings-dialog-title">Settings</h2>
+        </div>
+        <button class="icon-button" type="button" id="close-settings-dialog" aria-label="Close settings">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg>
+        </button>
+      </header>
+
+      <div class="settings-sections">
+        <section class="settings-section" aria-labelledby="settings-appearance-heading">
+          <div class="settings-section-head">
+            <h3 id="settings-appearance-heading">Appearance</h3>
+            <span class="settings-hint">Theme preference</span>
+          </div>
+          <div class="theme-segmented" role="group" aria-label="Theme selection" id="theme-segmented">
+            <button type="button" class="theme-option" data-theme-value="light">Light</button>
+            <button type="button" class="theme-option" data-theme-value="dark">Dark</button>
+            <button type="button" class="theme-option" data-theme-value="system">System</button>
+          </div>
+        </section>
+
+        <section class="settings-section" aria-labelledby="settings-history-heading">
+          <div class="settings-section-head">
+            <h3 id="settings-history-heading">History</h3>
+            <button class="text-button danger-button settings-clear-btn" type="button" id="clear-history-btn" hidden>Clear completed</button>
+          </div>
+          <ul class="history-list" id="history-list"></ul>
+        </section>
+
+        <section class="settings-section" aria-labelledby="settings-backup-heading">
+          <div class="settings-section-head">
+            <h3 id="settings-backup-heading">Backup &amp; Restore</h3>
+            <span class="settings-hint">Local IndexedDB</span>
+          </div>
+          <div class="backup-actions">
+            <button class="text-button" type="button" id="export-backup">Export JSON</button>
+            <button class="text-button" type="button" id="import-backup-trigger">Import JSON</button>
+            <input type="file" id="import-backup-input" accept="application/json,.json" hidden>
+          </div>
+        </section>
+      </div>
+    </dialog>
+
+    <div class="undo-toast" id="undo-toast" role="status" hidden>
+      <span id="undo-message">Task deleted</span>
+      <button type="button" id="undo-delete">Undo</button>
+    </div>
+    <div class="storage-banner" id="storage-banner" role="alert" hidden></div>
+    <div class="live-region" aria-live="polite" aria-atomic="true" id="live-region"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

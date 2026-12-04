@@ -15,6 +15,10 @@ import {
   groupDaylineBranches,
   startOfLocalDay,
 } from "./src/domain/schedule.js";
+import {
+  renderCalendar,
+  scrollCalendarToInitialPosition,
+} from "./src/features/calendar/calendar-view.js";
 
 const appShell = document.querySelector("#app-shell");
 const sidebarToggle = document.querySelector("#sidebar-toggle");
@@ -50,6 +54,11 @@ function setTab(tabName) {
   });
   document.title = `${tabName.charAt(0).toUpperCase() + tabName.slice(1)} — NextMove`;
   announce(`${tabName.charAt(0).toUpperCase() + tabName.slice(1)} view opened`);
+  if (tabName === "calendar") {
+    window.requestAnimationFrame(() => {
+      scrollCalendarToInitialPosition({ tasks, displayedDate });
+    });
+  }
 }
 
 tabButtons.forEach((button) => button.addEventListener("click", () => setTab(button.dataset.tab)));
@@ -373,6 +382,7 @@ function renderInbox() {
 
   inbox.forEach((task) => {
     const item = makeElement("li");
+    item.dataset.taskId = task.id;
     const title = makeElement("button", "task-title", task.title);
     title.type = "button";
     title.setAttribute("aria-label", `Edit ${task.title}`);
@@ -391,6 +401,16 @@ function renderInbox() {
   });
 }
 
+function selectCalendarDate(nextDate, shouldScroll = true) {
+  displayedDate = new Date(nextDate.getFullYear(), nextDate.getMonth(), nextDate.getDate());
+  render();
+  if (shouldScroll) {
+    window.requestAnimationFrame(() => {
+      scrollCalendarToInitialPosition({ tasks, displayedDate });
+    });
+  }
+}
+
 function render() {
   const scheduledOpen = tasks.filter(
     (task) =>
@@ -402,6 +422,12 @@ function render() {
   renderDayline();
   renderInbox();
   renderDate();
+  renderCalendar({
+    tasks,
+    displayedDate,
+    onSelectDate: (dateObj) => selectCalendarDate(dateObj, true),
+    onOpenTaskDialog: openTaskDialog,
+  });
 }
 
 async function toggleCompletion(task) {
@@ -422,10 +448,30 @@ async function toggleCompletion(task) {
         if (justCompletedTaskId === task.id) justCompletedTaskId = null;
       }, 320);
     }
+
+    const inboxRow = completing && !task.schedule
+      ? document.querySelector(`#inbox-list li[data-task-id="${CSS.escape(task.id)}"]`)
+      : null;
+
+    if (inboxRow) {
+      inboxRow.classList.add("is-completing");
+      const check = inboxRow.querySelector(".check-button");
+      if (check) {
+        check.classList.add("is-checked", "just-completed");
+        check.setAttribute("aria-label", `Reopen: ${task.title}`);
+        if (!check.querySelector("svg")) check.append(createCheckSvg());
+      }
+      announce("Task completed");
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      await new Promise((resolve) => window.setTimeout(resolve, reducedMotion ? 0 : 240));
+    }
+
     render();
     if (settingsDialog.open) renderHistory();
     clearStorageError();
-    announce(updated.status === "completed" ? "Task completed" : "Task reopened");
+    if (!inboxRow) {
+      announce(updated.status === "completed" ? "Task completed" : "Task reopened");
+    }
   } catch (error) {
     showStorageError(error.message || "The task state could not be saved.");
   } finally {
@@ -458,6 +504,28 @@ document.querySelector("#next-day").addEventListener("click", () => {
 jumpTodayButton.addEventListener("click", () => {
   displayedDate = new Date();
   render();
+});
+
+document.querySelector("#calendar-prev-day").addEventListener("click", () => {
+  const prev = new Date(displayedDate);
+  prev.setDate(prev.getDate() - 1);
+  selectCalendarDate(prev, true);
+});
+document.querySelector("#calendar-next-day").addEventListener("click", () => {
+  const next = new Date(displayedDate);
+  next.setDate(next.getDate() + 1);
+  selectCalendarDate(next, true);
+});
+document.querySelector("#calendar-jump-today").addEventListener("click", () => {
+  selectCalendarDate(new Date(), true);
+});
+document.querySelector("#calendar-date-picker").addEventListener("change", (event) => {
+  const val = event.target.value;
+  if (!val) return;
+  const [year, month, day] = val.split("-").map(Number);
+  if (year && month && day) {
+    selectCalendarDate(new Date(year, month - 1, day), true);
+  }
 });
 
 const flipSlots = {
@@ -565,7 +633,11 @@ const formError = document.querySelector("#task-form-error");
 const deleteButton = document.querySelector("#delete-task");
 const taskKicker = document.querySelector("#task-dialog-kicker");
 
-function openTaskDialog(task = null, control = document.querySelector("#capture-button")) {
+function openTaskDialog(
+  task = null,
+  control = document.querySelector("#capture-button"),
+  prefill = null,
+) {
   openingControl = control;
   editingTaskId = task?.id ?? null;
   formError.textContent = "";
@@ -585,6 +657,10 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
     dateInput.value = formatLocalDateInput(task.schedule.startAt);
     startInput.value = formatLocalTimeInput(task.schedule.startAt);
     endInput.value = formatLocalTimeInput(task.schedule.endAt);
+  } else if (prefill) {
+    dateInput.value = prefill.date ?? "";
+    startInput.value = prefill.startTime ?? "";
+    endInput.value = prefill.endTime ?? "";
   } else {
     dateInput.value = task?.targetDate ?? "";
     startInput.value = "";

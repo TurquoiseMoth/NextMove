@@ -96,3 +96,94 @@ export function groupDaylineBranches(sortedTasks, proximityMs = 5 * 60 * 1000) {
 
   return clusters.map((cluster) => cluster.tasks);
 }
+
+/**
+ * Returns local minutes elapsed since 00:00 on the timestamp's local date.
+ */
+export function minutesSinceStartOfDay(timestamp) {
+  const date = new Date(timestamp);
+  return date.getHours() * 60 + date.getMinutes();
+}
+
+/**
+ * Adds `deltaMinutes` to a "HH:MM" string, clamped to "23:59" so proposed
+ * durations from the Calendar grid stay on the same local date.
+ */
+export function addMinutesToTimeInput(timeValue, deltaMinutes = 30) {
+  const [hours, minutes] = timeValue.split(":").map(Number);
+  const total = Math.min(23 * 60 + 59, Math.max(0, hours * 60 + minutes + deltaMinutes));
+  const nextHours = String(Math.floor(total / 60)).padStart(2, "0");
+  const nextMinutes = String(total % 60).padStart(2, "0");
+  return `${nextHours}:${nextMinutes}`;
+}
+
+/**
+ * Returns the 7 local Date objects (Monday through Sunday) for the week
+ * containing `anchorDate`.
+ */
+export function getWeekDates(anchorDate) {
+  const base = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate());
+  const dayOfWeek = base.getDay();
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(base.getFullYear(), base.getMonth(), base.getDate() + mondayOffset);
+  return Array.from({ length: 7 }, (_, index) =>
+    new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index),
+  );
+}
+
+/**
+ * Assigns non-overlapping lane indices for concurrent tasks in a single-day
+ * vertical timeline, plus cluster stack indices for narrow-screen overlap stacks.
+ */
+export function computeOverlapLanes(scheduledTasks) {
+  const sorted = [...scheduledTasks].sort((a, b) =>
+    (a.schedule.startAt - b.schedule.startAt) ||
+    (a.schedule.endAt - b.schedule.endAt) ||
+    (a.createdAt - b.createdAt),
+  );
+
+  const clusters = [];
+  for (const task of sorted) {
+    const current = clusters[clusters.length - 1];
+    if (!current || task.schedule.startAt >= current.maxEndAt) {
+      clusters.push({ maxEndAt: task.schedule.endAt, items: [task] });
+    } else {
+      current.items.push(task);
+      current.maxEndAt = Math.max(current.maxEndAt, task.schedule.endAt);
+    }
+  }
+
+  const placements = [];
+  for (const cluster of clusters) {
+    const laneEndTimes = [];
+    const clusterPlacements = [];
+
+    cluster.items.forEach((task, stackIndex) => {
+      let laneIndex = laneEndTimes.findIndex((endAt) => endAt <= task.schedule.startAt);
+      if (laneIndex === -1) {
+        laneIndex = laneEndTimes.length;
+        laneEndTimes.push(task.schedule.endAt);
+      } else {
+        laneEndTimes[laneIndex] = task.schedule.endAt;
+      }
+
+      clusterPlacements.push({
+        task,
+        startMinutes: minutesSinceStartOfDay(task.schedule.startAt),
+        endMinutes: Math.max(
+          minutesSinceStartOfDay(task.schedule.startAt) + 1,
+          minutesSinceStartOfDay(task.schedule.endAt),
+        ),
+        laneIndex,
+        stackIndex,
+      });
+    });
+
+    const laneCount = Math.max(1, laneEndTimes.length);
+    for (const item of clusterPlacements) {
+      placements.push({ ...item, laneCount });
+    }
+  }
+
+  return placements;
+}

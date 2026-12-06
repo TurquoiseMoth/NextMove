@@ -2,11 +2,12 @@
   "name": "NextMove",
   "short_name": "NextMove",
   "description": "Focused offline-first personal planner with The Dayline and single-day Calendar.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F3F6FB",
-  "theme_color": "#2558D4",
+  "background_color": "#F5F4EF",
+  "theme_color": "#F5F4EF",
   "icons": [
     {
       "src": "assets/icons/icon-192.png",

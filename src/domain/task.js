@@ -1,81 +1,231 @@
 export const TASK_STATUSES = new Set(["open", "completed", "archived"]);
+export const MAX_TITLE_LENGTH = 160;
+
+const TASK_FIELDS = new Set([
+  "id",
+  "title",
+  "status",
+  "schedule",
+  "createdAt",
+  "updatedAt",
+  "completedAt",
+]);
+
+const ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 export function createTaskId() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
   return `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+export function isTimestamp(value) {
+  return Number.isFinite(value) && value >= 0 && value <= 8.64e15;
+}
+
+function parseLocalDateParts(dateValue) {
+  const match = typeof dateValue === "string" ? dateValue.match(DATE_PATTERN) : null;
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const check = new Date(year, month - 1, day);
+  if (
+    check.getFullYear() !== year ||
+    check.getMonth() !== month - 1 ||
+    check.getDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+function parseLocalTimeParts(timeValue) {
+  const match = typeof timeValue === "string" ? timeValue.match(TIME_PATTERN) : null;
+  if (!match) return null;
+  return { hours: Number(match[1]), minutes: Number(match[2]) };
+}
+
+/**
+ * Validates capture input. A schedule is all-or-nothing: either no date/time
+ * fields are provided (Inbox task) or all three describe one local date.
+ */
 export function validateTaskInput({ title, date, startTime, endTime }) {
-  const trimmedTitle = title.trim();
+  const trimmedTitle = typeof title === "string" ? title.trim() : "";
   if (!trimmedTitle) return { error: "Enter a task title." };
-  if (trimmedTitle.length > 160) return { error: "Keep the task title to 160 characters or fewer." };
-
-  const hasDate = Boolean(date);
-  const hasStart = Boolean(startTime);
-  const hasEnd = Boolean(endTime);
-  const scheduleSupplied = hasDate || hasStart || hasEnd;
-
-  if (!scheduleSupplied) {
-    return { value: { title: trimmedTitle, schedule: null, targetDate: null } };
+  if (trimmedTitle.length > MAX_TITLE_LENGTH) {
+    return { error: `Keep the task title to ${MAX_TITLE_LENGTH} characters or fewer.` };
   }
 
-  /* Date-only tasks remain unscheduled in "Things to remember" with an optional target date */
-  if (hasDate && !hasStart && !hasEnd) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return { error: "Enter a valid date." };
-    }
-    return { value: { title: trimmedTitle, schedule: null, targetDate: date } };
+  const dateValue = date ? String(date) : "";
+  const startValue = startTime ? String(startTime) : "";
+  const endValue = endTime ? String(endTime) : "";
+  const suppliedCount = [dateValue, startValue, endValue].filter(Boolean).length;
+
+  if (suppliedCount === 0) {
+    return { value: { title: trimmedTitle, schedule: null } };
   }
 
-  if (!hasDate || !hasStart || !hasEnd) {
-    return { error: "Complete the date, start time and end time, or clear the time fields." };
+  if (suppliedCount !== 3) {
+    return {
+      error: "Complete the date, start time and end time, or clear all three fields.",
+    };
   }
 
-  const [year, month, day] = date.split("-").map(Number);
-  const [startHour, startMinute] = startTime.split(":").map(Number);
-  const [endHour, endMinute] = endTime.split(":").map(Number);
-  const startAt = new Date(year, month - 1, day, startHour, startMinute).getTime();
-  const endAt = new Date(year, month - 1, day, endHour, endMinute).getTime();
+  const dateParts = parseLocalDateParts(dateValue);
+  const startParts = parseLocalTimeParts(startValue);
+  const endParts = parseLocalTimeParts(endValue);
+  if (!dateParts || !startParts || !endParts) {
+    return { error: "Enter a valid date and time." };
+  }
 
-  if (!Number.isFinite(startAt) || !Number.isFinite(endAt)) {
+  const startAt = new Date(
+    dateParts.year,
+    dateParts.month - 1,
+    dateParts.day,
+    startParts.hours,
+    startParts.minutes,
+  ).getTime();
+  const endAt = new Date(
+    dateParts.year,
+    dateParts.month - 1,
+    dateParts.day,
+    endParts.hours,
+    endParts.minutes,
+  ).getTime();
+
+  if (!isTimestamp(startAt) || !isTimestamp(endAt)) {
     return { error: "Enter a valid date and time." };
   }
   if (endAt <= startAt) {
-    return { error: "End time must be later than start time and on the same date." };
+    return {
+      error: "End time must be later than start time and remain on the selected date.",
+    };
   }
-  if (new Date(startAt).getDate() !== day || new Date(endAt).getDate() !== day) {
-    return { error: "Overnight schedules are not supported." };
+
+  const startDate = new Date(startAt);
+  const endDate = new Date(endAt);
+  if (
+    startDate.getFullYear() !== dateParts.year ||
+    startDate.getMonth() !== dateParts.month - 1 ||
+    startDate.getDate() !== dateParts.day ||
+    endDate.getFullYear() !== dateParts.year ||
+    endDate.getMonth() !== dateParts.month - 1 ||
+    endDate.getDate() !== dateParts.day
+  ) {
+    return { error: "Overnight schedules are not supported. End time must be on the same date." };
   }
 
   return {
     value: {
       title: trimmedTitle,
-      targetDate: null,
       schedule: {
         startAt,
         endAt,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
       },
     },
   };
 }
 
-export function validateStoredTask(task) {
+function hasValidScheduleShape(schedule) {
+  if (!isPlainObject(schedule)) return false;
+  const keys = Object.keys(schedule);
+  if (
+    keys.length !== 3 ||
+    !keys.includes("startAt") ||
+    !keys.includes("endAt") ||
+    !keys.includes("timeZone")
+  ) {
+    return false;
+  }
   return (
-    task &&
-    typeof task.id === "string" &&
-    typeof task.title === "string" &&
-    TASK_STATUSES.has(task.status) &&
-    typeof task.createdAt === "number" &&
-    typeof task.updatedAt === "number" &&
-    (task.targetDate === undefined ||
-      task.targetDate === null ||
-      (typeof task.targetDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(task.targetDate))) &&
-    (task.schedule === null ||
-      (task.schedule &&
-        typeof task.schedule.startAt === "number" &&
-        typeof task.schedule.endAt === "number" &&
-        typeof task.schedule.timeZone === "string" &&
-        task.schedule.endAt > task.schedule.startAt))
+    isTimestamp(schedule.startAt) &&
+    isTimestamp(schedule.endAt) &&
+    schedule.endAt > schedule.startAt &&
+    typeof schedule.timeZone === "string" &&
+    schedule.timeZone.length > 0 &&
+    schedule.timeZone.length <= 64
   );
+}
+
+/**
+ * Validates a stored task. `strict` additionally rejects unknown top-level
+ * fields and non-canonical state combinations; used for imports.
+ */
+export function validateStoredTask(task, { strict = false } = {}) {
+  if (!isPlainObject(task)) return false;
+  if (strict && Object.keys(task).some((key) => !TASK_FIELDS.has(key))) return false;
+
+  if (typeof task.id !== "string" || !ID_PATTERN.test(task.id)) return false;
+  if (typeof task.title !== "string") return false;
+  const title = task.title.trim();
+  if (!title || title.length > MAX_TITLE_LENGTH) return false;
+  if (strict && title !== task.title) return false;
+
+  if (!TASK_STATUSES.has(task.status)) return false;
+  if (!isTimestamp(task.createdAt) || !isTimestamp(task.updatedAt)) return false;
+
+  if (task.schedule !== null && !hasValidScheduleShape(task.schedule)) return false;
+
+  if (task.completedAt !== null && task.completedAt !== undefined) {
+    if (!isTimestamp(task.completedAt)) return false;
+  }
+  if (strict) {
+    if (!Object.hasOwn(task, "completedAt")) return false;
+    if (task.status === "open" && task.completedAt !== null) return false;
+    if (task.status === "completed" && !isTimestamp(task.completedAt)) return false;
+  }
+  return true;
+}
+
+/**
+ * Converts records written by earlier builds into the canonical shape.
+ * A legacy `targetDate` (date-only pseudo-schedule) is dropped: release 1
+ * only stores scheduled or unscheduled tasks. Returns null when unreadable.
+ */
+export function normalizeStoredTask(task) {
+  if (!isPlainObject(task)) return null;
+  const normalized = {
+    id: task.id,
+    title: typeof task.title === "string" ? task.title.trim() : task.title,
+    status: task.status,
+    schedule: task.schedule ?? null,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+    completedAt: task.completedAt ?? null,
+  };
+  return validateStoredTask(normalized) ? normalized : null;
+}
+
+export function normalizeImportedTask(task, { legacy = false } = {}) {
+  if (!isPlainObject(task)) return null;
+  if (!legacy) {
+    return validateStoredTask(task, { strict: true }) ? canonicalTask(task) : null;
+  }
+  const normalized = normalizeStoredTask(task);
+  return normalized;
+}
+
+export function canonicalTask(task) {
+  return {
+    id: task.id,
+    title: task.title,
+    status: task.status,
+    schedule: task.schedule
+      ? {
+          startAt: task.schedule.startAt,
+          endAt: task.schedule.endAt,
+          timeZone: task.schedule.timeZone,
+        }
+      : null,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+    completedAt: task.completedAt ?? null,
+  };
 }

@@ -1,0 +1,52 @@
+let audioContext = null;
+
+export function supportsAudio() {
+  return Boolean(globalThis.AudioContext || globalThis.webkitAudioContext);
+}
+
+/**
+ * Creates or resumes the audio context from a user gesture. Returns true only
+ * when the context is actually running; callers must treat false as a quiet,
+ * non-blocking limitation.
+ */
+export async function prepareAudio() {
+  const AudioContextConstructor = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!AudioContextConstructor) return false;
+  try {
+    audioContext ??= new AudioContextConstructor();
+    if (audioContext.state === "suspended") await audioContext.resume();
+    return audioContext.state === "running";
+  } catch {
+    return false;
+  }
+}
+
+export function playTone({ frequency = 440, duration = 0.1, volume = 0.06, type = "sine" } = {}) {
+  if (!audioContext || audioContext.state !== "running") return false;
+  try {
+    const safeDuration = Math.min(0.6, Math.max(0.03, Number(duration) || 0.1));
+    const safeFrequency = Math.min(2_000, Math.max(80, Number(frequency) || 440));
+    const safeVolume = Math.min(0.2, Math.max(0.0001, Number(volume) || 0.06));
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.frequency.value = safeFrequency;
+    oscillator.type = type;
+    gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(safeVolume, audioContext.currentTime + 0.015);
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      audioContext.currentTime + safeDuration,
+    );
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + safeDuration + 0.01);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function playCompletionSound() {
+  return playTone({ frequency: 660, duration: 0.24, volume: 0.1 });
+}

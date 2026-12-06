@@ -1,13 +1,18 @@
 export function startOfLocalDay(date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const localDate = date instanceof Date ? date : new Date(date);
+  return new Date(localDate.getFullYear(), localDate.getMonth(), localDate.getDate()).getTime();
 }
 
 export function endOfLocalDay(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999).getTime();
 }
 
+export function isSameLocalDay(a, b) {
+  return startOfLocalDay(a) === startOfLocalDay(b);
+}
+
 export function belongsToLocalDate(task, date) {
-  if (!task.schedule) return false;
+  if (!task?.schedule) return false;
   const start = task.schedule.startAt;
   return start >= startOfLocalDay(date) && start <= endOfLocalDay(date);
 }
@@ -16,7 +21,7 @@ export function formatLocalTime(timestamp) {
   return new Intl.DateTimeFormat(undefined, {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
   }).format(timestamp);
 }
 
@@ -41,13 +46,22 @@ export function localDateTimeToTimestamp(dateValue, timeValue) {
 }
 
 /**
- * Formats a future start timestamp into a concise relative countdown
- * ("In X hours and Y minutes") so upcoming items avoid generic labels.
+ * Formats the time until a future start as a concise countdown so the
+ * Next Move row states a fact rather than a generic label.
  */
 export function formatRelativeTimeUntil(targetMs, nowMs = Date.now()) {
   const diffMs = Math.max(0, targetMs - nowMs);
   const totalMinutes = Math.floor(diffMs / 60000);
   if (totalMinutes < 1) return "In less than 1 minute";
+
+  if (totalMinutes >= 24 * 60) {
+    const days = Math.floor(totalMinutes / (24 * 60));
+    const remainderHours = Math.floor((totalMinutes % (24 * 60)) / 60);
+    const dayText = days === 1 ? "1 day" : `${days} days`;
+    if (remainderHours === 0) return `In ${dayText}`;
+    const hourText = remainderHours === 1 ? "1 hour" : `${remainderHours} hours`;
+    return `In ${dayText} and ${hourText}`;
+  }
 
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
@@ -60,55 +74,73 @@ export function formatRelativeTimeUntil(targetMs, nowMs = Date.now()) {
 }
 
 /**
- * Groups chronologically sorted scheduled tasks into route clusters.
- * Tasks that overlap in duration or start within `proximityMs` (default 5 min)
- * of the cluster's anchor start time are grouped as a branch and sub-branches.
+ * Sorts scheduled tasks chronologically, breaking equal starts by creation
+ * time so two tasks at the same minute keep a stable order.
  */
-export function groupDaylineBranches(sortedTasks, proximityMs = 5 * 60 * 1000) {
-  const clusters = [];
-
-  for (const task of sortedTasks) {
-    const currentCluster = clusters[clusters.length - 1];
-    if (!currentCluster) {
-      clusters.push({
-        anchorStartAt: task.schedule.startAt,
-        maxEndAt: task.schedule.endAt,
-        tasks: [task],
-      });
-      continue;
-    }
-
-    const overlapsCluster = task.schedule.startAt < currentCluster.maxEndAt;
-    const startsRoughlyTogether =
-      Math.abs(task.schedule.startAt - currentCluster.anchorStartAt) <= proximityMs;
-
-    if (overlapsCluster || startsRoughlyTogether) {
-      currentCluster.tasks.push(task);
-      currentCluster.maxEndAt = Math.max(currentCluster.maxEndAt, task.schedule.endAt);
-    } else {
-      clusters.push({
-        anchorStartAt: task.schedule.startAt,
-        maxEndAt: task.schedule.endAt,
-        tasks: [task],
-      });
-    }
-  }
-
-  return clusters.map((cluster) => cluster.tasks);
+export function sortScheduledTasks(taskList) {
+  return [...taskList].sort((a, b) => {
+    const startDifference = a.schedule.startAt - b.schedule.startAt;
+    return startDifference || a.createdAt - b.createdAt;
+  });
 }
 
 /**
- * Returns local minutes elapsed since 00:00 on the timestamp's local date.
+ * Spec 2.1 Next Move selection:
+ * 1. active open task with the earliest startAt;
+ * 2. otherwise earliest future open task;
+ * 3. otherwise earliest past-due open task;
+ * 4. otherwise null ("No open scheduled tasks").
  */
+export function chooseNextMove(openScheduledTasks, now = Date.now()) {
+  const sorted = sortScheduledTasks(
+    openScheduledTasks.filter((task) => task.status === "open" && task.schedule),
+  );
+
+  const active = sorted.find(
+    (task) => task.schedule.startAt <= now && now < task.schedule.endAt,
+  );
+  if (active) return { task: active, state: "active", label: "In progress" };
+
+  const future = sorted.find((task) => task.schedule.startAt > now);
+  if (future) {
+    return {
+      task: future,
+      state: "future",
+      label: formatRelativeTimeUntil(future.schedule.startAt, now),
+    };
+  }
+
+  const past = sorted.find((task) => task.schedule.endAt <= now);
+  if (past) return { task: past, state: "past", label: "Past due" };
+
+  return null;
+}
+
+/**
+ * Visual/accessible state for a scheduled task in the Dayline:
+ * completed, active (contains now), past, or upcoming.
+ */
+export function scheduledTaskState(task, now = Date.now()) {
+  if (task.status === "completed") return "completed";
+  if (task.status === "archived") return "archived";
+  if (task.schedule.startAt <= now && now < task.schedule.endAt) return "active";
+  if (task.schedule.endAt <= now) return "past";
+  return "upcoming";
+}
+
+export function formatLocalDateLong(date) {
+  return new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
 export function minutesSinceStartOfDay(timestamp) {
   const date = new Date(timestamp);
   return date.getHours() * 60 + date.getMinutes();
 }
 
-/**
- * Adds `deltaMinutes` to a "HH:MM" string, clamped to "23:59" so proposed
- * durations from the Calendar grid stay on the same local date.
- */
 export function addMinutesToTimeInput(timeValue, deltaMinutes = 30) {
   const [hours, minutes] = timeValue.split(":").map(Number);
   const total = Math.min(23 * 60 + 59, Math.max(0, hours * 60 + minutes + deltaMinutes));
@@ -117,10 +149,6 @@ export function addMinutesToTimeInput(timeValue, deltaMinutes = 30) {
   return `${nextHours}:${nextMinutes}`;
 }
 
-/**
- * Returns the 7 local Date objects (Monday through Sunday) for the week
- * containing `anchorDate`.
- */
 export function getWeekDates(anchorDate) {
   const base = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), anchorDate.getDate());
   const dayOfWeek = base.getDay();
@@ -133,14 +161,10 @@ export function getWeekDates(anchorDate) {
 
 /**
  * Assigns non-overlapping lane indices for concurrent tasks in a single-day
- * vertical timeline, plus cluster stack indices for narrow-screen overlap stacks.
+ * vertical timeline.
  */
 export function computeOverlapLanes(scheduledTasks) {
-  const sorted = [...scheduledTasks].sort((a, b) =>
-    (a.schedule.startAt - b.schedule.startAt) ||
-    (a.schedule.endAt - b.schedule.endAt) ||
-    (a.createdAt - b.createdAt),
-  );
+  const sorted = sortScheduledTasks(scheduledTasks);
 
   const clusters = [];
   for (const task of sorted) {

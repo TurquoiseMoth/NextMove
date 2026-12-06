@@ -1,11 +1,4 @@
-import { openDatabase, runTransaction } from "./database.js";
-
-let databasePromise;
-
-async function getDatabase() {
-  if (!databasePromise) databasePromise = openDatabase();
-  return databasePromise;
-}
+import { getDatabase, runTransaction } from "./database.js";
 
 export async function getSetting(key) {
   const db = await getDatabase();

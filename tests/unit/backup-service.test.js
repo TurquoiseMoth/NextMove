@@ -54,6 +54,26 @@ test("builds and validates a schema version 2 backup", () => {
   });
 });
 
+test("backup round-trips task recurrence metadata", () => {
+  const recurringTask = {
+    ...task,
+    schedule: { startAt: 2_000, endAt: 3_000, timeZone: "UTC" },
+    recurrence: {
+      seriesId: "series-1",
+      interval: 1,
+      unit: "day",
+      index: 0,
+      nextIndex: 1,
+    },
+  };
+  const payload = buildBackupPayload({
+    tasks: [recurringTask],
+    focusSessions: [],
+    settings,
+  });
+  assert.deepEqual(validateBackupPayload(payload).tasks, [recurringTask]);
+});
+
 test("export rejects invalid stored records", () => {
   assert.throws(
     () =>

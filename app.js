@@ -1,9 +1,8 @@
 import {
+  completeTaskAndCreateNextOccurrence,
   deleteTask,
-  deleteTaskSeries,
   getAllTasks,
   getAllTasksWithReport,
-  saveTasks,
   saveTask,
 } from "./src/data/task-repository.js";
 import { getSetting, setSetting } from "./src/data/settings-repository.js";
@@ -12,8 +11,7 @@ import { replaceAllData } from "./src/data/backup-repository.js";
 import { createTaskId, validateTaskInput } from "./src/domain/task.js";
 import {
   createNextRecurringTaskOccurrence,
-  createRecurringTaskBatch,
-  RECURRING_TASK_FUTURE_COUNT,
+  createRecurringTask,
 } from "./src/domain/task-recurrence.js";
 import {
   belongsToLocalDate,
@@ -146,7 +144,7 @@ function setTab(tabName) {
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
-  const viewName = tabName === "game" ? "Signal Run" : tabName.charAt(0).toUpperCase() + tabName.slice(1);
+  const viewName = tabName === "game" ? "Glyph Shift" : tabName.charAt(0).toUpperCase() + tabName.slice(1);
   document.title = `${viewName} — NextMove`;
   announce(`${viewName} view opened`);
   if (tabName === "calendar") {
@@ -208,7 +206,7 @@ function applyTheme(preference) {
   updateThemeButtons(safePreference);
   document
     .querySelector('meta[name="theme-color"]')
-    .setAttribute("content", resolved === "dark" ? "#151916" : "#F5F4EF");
+    .setAttribute("content", "#5DD1CF");
 }
 
 async function initializeTheme() {
@@ -375,16 +373,10 @@ function buildCheckButton(task) {
 function buildRowDeleteButton(task) {
   const button = makeElement("button", "row-delete-button");
   button.type = "button";
-  button.setAttribute(
-    "aria-label",
-    task.recurrence ? `Manage repeating task ${task.title}` : `Delete ${task.title}`,
-  );
-  button.title = task.recurrence ? "Delete this occurrence or its series" : "Delete task";
+  button.setAttribute("aria-label", `Delete ${task.title}`);
+  button.title = "Delete task";
   button.append(createDeleteSvg());
-  button.addEventListener("click", (event) => {
-    if (task.recurrence) openTaskDialog(task, event.currentTarget);
-    else void permanentlyDelete(task, true);
-  });
+  button.addEventListener("click", () => void permanentlyDelete(task, true));
   return button;
 }
 
@@ -419,14 +411,16 @@ function buildDaylineItem(task, { isCompletedSection = false, marker = "upcoming
   } else {
     statusText = `${formatRelativeTimeUntil(task.schedule.startAt, now)} · ${formatRange(task)}`;
   }
-
   if (task.recurrence) {
-    const pattern =
-      task.recurrence.unit === "day"
-        ? `every ${task.recurrence.interval} ${task.recurrence.interval === 1 ? "day" : "days"}`
-        : `every ${task.recurrence.interval} ${task.recurrence.interval === 1 ? "week" : "weeks"}`;
-    statusText += ` · Repeats ${pattern}`;
+    const repeatLabel =
+      task.recurrence.interval === 1
+        ? task.recurrence.unit === "day"
+          ? "Repeats daily"
+          : "Repeats weekly"
+        : `Repeats every ${task.recurrence.interval} ${task.recurrence.unit}s`;
+    statusText += ` · ${repeatLabel}`;
   }
+
   const status = makeElement("span", "task-state", statusText);
   const del = buildRowDeleteButton(task);
   const check = buildCheckButton(task);
@@ -553,32 +547,32 @@ async function toggleCompletion(task) {
     : { ...task, status: "open", completedAt: null, updatedAt: now };
 
   try {
-    let updatedTasks = [updated];
-    let addedNextOccurrence = false;
+    let nextOccurrence = null;
     if (completing && task.recurrence) {
-      const seriesTasks = tasks
-        .filter((item) => item.recurrence?.seriesId === task.recurrence.seriesId)
-        .map((item) => (item.id === task.id ? updated : item));
-      const next = createNextRecurringTaskOccurrence(seriesTasks, updated, now);
-      if (next) {
-        updatedTasks = [...next.updates, next.task];
-        addedNextOccurrence = true;
+      nextOccurrence = createNextRecurringTaskOccurrence(tasks, updated, now);
+    }
+
+    if (completing) {
+      const saved = await completeTaskAndCreateNextOccurrence(updated, nextOccurrence);
+      if (!saved) {
+        tasks = await getAllTasks();
+        render();
+        announce("This task was already updated elsewhere. The latest version was loaded.");
+        return;
       }
+    } else {
+      await saveTask(updated);
     }
-    if (updatedTasks.length === 1) await saveTask(updated);
-    else await saveTasks(updatedTasks);
-    const savedById = new Map(updatedTasks.map((item) => [item.id, item]));
-    tasks = tasks.map((item) => savedById.get(item.id) ?? item);
-    for (const item of updatedTasks) {
-      if (!tasks.some((existing) => existing.id === item.id)) tasks.push(item);
-    }
+
+    tasks = tasks.map((item) => (item.id === task.id ? updated : item));
+    if (nextOccurrence) tasks.push(nextOccurrence);
     render();
     if (settingsDialog.open) renderArchived();
     clearStorageError();
     announce(
       completing
-        ? addedNextOccurrence
-          ? "Task completed. The next repeating task was added."
+        ? nextOccurrence
+          ? "Task completed. The next occurrence is scheduled."
           : "Task completed"
         : "Task reopened",
     );
@@ -643,84 +637,15 @@ const titleInput = document.querySelector("#task-title");
 const dateInput = document.querySelector("#task-date");
 const startInput = document.querySelector("#task-start");
 const endInput = document.querySelector("#task-end");
+const repeatPatternSelect = document.querySelector("#task-repeat-pattern");
+const repeatFieldset = document.querySelector(".repeat-fieldset");
+const repeatNote = document.querySelector("#task-repeat-note");
 const formError = document.querySelector("#task-form-error");
 const durationNote = document.querySelector("#task-duration-note");
 const deleteButton = document.querySelector("#delete-task");
 const archiveButton = document.querySelector("#archive-task");
 const reopenButton = document.querySelector("#reopen-task");
-const deleteSeriesButton = document.querySelector("#delete-task-series");
 const taskKicker = document.querySelector("#task-dialog-kicker");
-const repeatFieldset = document.querySelector("#task-repeat-fieldset");
-const repeatPatternSelect = document.querySelector("#task-repeat-pattern");
-const repeatIntervalControls = document.querySelector("#task-repeat-interval-controls");
-const repeatIntervalInput = document.querySelector("#task-repeat-interval");
-const repeatUnitSelect = document.querySelector("#task-repeat-unit");
-const repeatNote = document.querySelector("#task-repeat-note");
-
-function updateRepeatControls() {
-  const task = tasks.find((item) => item.id === editingTaskId);
-  const recurrence = task?.recurrence;
-  const pattern = repeatPatternSelect.value;
-  repeatIntervalControls.hidden = pattern !== "interval";
-  if (recurrence) {
-    repeatNote.hidden = false;
-    repeatNote.textContent =
-      "This is one occurrence. Editing changes only this date; the repeat pattern stays the same.";
-  } else if (task?.status === "completed") {
-    repeatNote.hidden = false;
-    repeatNote.textContent = "Reopen this task before converting it to a repeating series.";
-  } else if (pattern === "none") {
-    repeatNote.hidden = true;
-  } else {
-    repeatNote.hidden = false;
-    repeatNote.textContent =
-      `The next ${RECURRING_TASK_FUTURE_COUNT} occurrences are pre-created. ` +
-      "Completing the last one adds the next; delete one occurrence to skip it or delete the series to stop.";
-  }
-}
-
-function configureRepeatControls(task) {
-  const recurrence = task?.recurrence;
-  if (recurrence) {
-    repeatPatternSelect.value =
-      recurrence.interval === 1
-        ? recurrence.unit === "day"
-          ? "daily"
-          : "weekly"
-        : "interval";
-    repeatIntervalInput.value = String(recurrence.interval);
-    repeatUnitSelect.value = recurrence.unit;
-  } else {
-    repeatPatternSelect.value = "none";
-    repeatIntervalInput.value = "2";
-    repeatUnitSelect.value = "day";
-  }
-  repeatFieldset.disabled = Boolean(recurrence || task?.status === "completed");
-  updateRepeatControls();
-}
-
-function selectedRepeatPattern() {
-  switch (repeatPatternSelect.value) {
-    case "none":
-      return null;
-    case "daily":
-      return { interval: 1, unit: "day" };
-    case "weekly":
-      return { interval: 1, unit: "week" };
-    case "interval": {
-      const interval = Number(repeatIntervalInput.value);
-      if (!Number.isInteger(interval) || interval < 1 || interval > 365) {
-        return { error: "Choose a repeat interval from 1 to 365." };
-      }
-      if (repeatUnitSelect.value !== "day" && repeatUnitSelect.value !== "week") {
-        return { error: "Choose days or weeks for the repeat interval." };
-      }
-      return { interval, unit: repeatUnitSelect.value };
-    }
-    default:
-      return { error: "Choose a valid repeat pattern." };
-  }
-}
 
 function openTaskDialog(task = null, control = document.querySelector("#capture-button"), prefill = null) {
   signalRunController?.pauseForOverlay();
@@ -728,11 +653,8 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
   editingTaskId = task?.id ?? null;
   formError.textContent = "";
   deleteButton.hidden = !task;
-  deleteButton.textContent = task?.recurrence ? "Delete this occurrence" : "Delete";
-  deleteSeriesButton.hidden = !task?.recurrence;
   archiveButton.hidden = !task || task.status === "archived";
   reopenButton.hidden = task?.status !== "completed";
-  configureRepeatControls(task);
 
   document.querySelector("#task-dialog-title").textContent = task ? "Edit task" : "Add a task";
   if (task) {
@@ -749,6 +671,40 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
   }
   taskKicker.hidden = false;
   titleInput.value = task?.title ?? "";
+  repeatPatternSelect.replaceChildren(
+    new Option("Does not repeat", "none"),
+    new Option("Every day", "daily"),
+    new Option("Every week", "weekly"),
+  );
+  let repeatPattern = "none";
+  if (task?.recurrence) {
+    if (task.recurrence.interval === 1) {
+      repeatPattern = task.recurrence.unit === "day" ? "daily" : "weekly";
+    } else {
+      const unit = task.recurrence.unit === "day" ? "days" : "weeks";
+      repeatPattern = "existing";
+      repeatPatternSelect.add(
+        new Option(`Keep existing schedule (every ${task.recurrence.interval} ${unit})`, "existing"),
+      );
+    }
+  }
+  repeatPatternSelect.value = repeatPattern;
+  const hasFollowingOpenOccurrence =
+    task?.recurrence &&
+    tasks.some(
+      (item) =>
+        item.status === "open" &&
+        item.recurrence?.seriesId === task.recurrence.seriesId &&
+        item.recurrence.index > task.recurrence.index,
+    );
+  repeatFieldset.disabled =
+    task?.status === "completed" || hasFollowingOpenOccurrence;
+  repeatNote.textContent =
+    task?.status === "completed"
+      ? "Reopen this task before changing its repeat schedule."
+      : hasFollowingOpenOccurrence
+        ? "Edit the next open occurrence to change its repeat schedule."
+        : "The next task is created only after you complete this one.";
 
   if (task?.schedule) {
     dateInput.value = formatLocalDateInput(task.schedule.startAt);
@@ -768,10 +724,6 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
     endInput.value = "";
     durationNote.hidden = true;
   }
-
-  repeatPatternSelect.addEventListener("change", updateRepeatControls);
-  repeatIntervalInput.addEventListener("input", updateRepeatControls);
-  repeatUnitSelect.addEventListener("change", updateRepeatControls);
 
   taskDialog.showModal();
   titleInput.focus();
@@ -841,16 +793,10 @@ taskForm.addEventListener("submit", async (event) => {
   }
 
   const { title, schedule } = validation.value;
-  const existing = tasks.find((task) => task.id === editingTaskId);
-  const repeatPattern = existing?.recurrence ? null : selectedRepeatPattern();
-  if (repeatPattern?.error) {
-    formError.textContent = repeatPattern.error;
-    repeatIntervalInput.focus();
-    return;
-  }
-  if (repeatPattern && !schedule) {
-    formError.textContent = "Repeating tasks need a date, start time and end time.";
-    dateInput.focus();
+  const repeatPattern = repeatPatternSelect.value;
+  if (repeatPattern !== "none" && !schedule) {
+    formError.textContent = "Repeating tasks need a date and time.";
+    repeatPatternSelect.focus();
     return;
   }
   if (schedule && schedule.startAt < Date.now()) {
@@ -860,63 +806,47 @@ taskForm.addEventListener("submit", async (event) => {
     if (!window.confirm("This task overlaps another task. Save it anyway?")) return;
   }
 
-  const now = Date.now();
-  const task = existing
-    ? {
-        ...existing,
-        title,
-        schedule,
-        status: existing.status === "archived" ? "open" : existing.status,
-        completedAt: existing.status === "archived" ? null : existing.completedAt,
-        updatedAt: now,
-      }
-    : {
-        id: createTaskId(),
-        title,
-        status: "open",
-        schedule,
-        createdAt: now,
-        updatedAt: now,
-        completedAt: null,
-      };
-
   try {
-    let taskBatch = null;
-    if (repeatPattern) {
-      taskBatch = createRecurringTaskBatch(task, repeatPattern.interval, repeatPattern.unit);
-      if (
-        taskBatch.some((item) =>
-          hasOverlap(item.schedule, item.id === task.id ? editingTaskId : undefined),
-        ) &&
-        !window.confirm("One or more repeating tasks overlap existing tasks. Save them anyway?")
-      ) {
-        return;
-      }
-      await saveTasks(taskBatch);
-      const savedById = new Map(taskBatch.map((item) => [item.id, item]));
-      tasks = tasks.map((item) => savedById.get(item.id) ?? item);
-      for (const item of taskBatch) {
-        if (!tasks.some((existingTask) => existingTask.id === item.id)) tasks.push(item);
-      }
-    } else {
-      await saveTask(task);
-      tasks = editingTaskId
-        ? tasks.map((item) => (item.id === task.id ? task : item))
-        : [...tasks, task];
+    const now = Date.now();
+    const existing = tasks.find((task) => task.id === editingTaskId);
+    let task = existing
+      ? {
+          ...existing,
+          title,
+          schedule,
+          status: existing.status === "archived" ? "open" : existing.status,
+          completedAt: existing.status === "archived" ? null : existing.completedAt,
+          updatedAt: now,
+        }
+      : {
+          id: createTaskId(),
+          title,
+          status: "open",
+          schedule,
+          createdAt: now,
+          updatedAt: now,
+          completedAt: null,
+        };
+    if (repeatPattern === "none") {
+      const { recurrence, ...taskWithoutRecurrence } = task;
+      task = taskWithoutRecurrence;
+    } else if (repeatPattern === "daily" || repeatPattern === "weekly") {
+      task = createRecurringTask(task, repeatPattern === "daily" ? "day" : "week");
+    } else if (repeatPattern !== "existing" || !existing?.recurrence) {
+      formError.textContent = "Choose a valid repeat schedule.";
+      repeatPatternSelect.focus();
+      return;
     }
+
+    await saveTask(task);
+    tasks = editingTaskId
+      ? tasks.map((item) => (item.id === task.id ? task : item))
+      : [...tasks, task];
     clearStorageError();
     closeTaskDialog();
     render();
     if (settingsDialog.open) renderArchived();
-    announce(
-      taskBatch
-        ? existing
-          ? "Repeating task series saved"
-          : `Repeating task added with ${RECURRING_TASK_FUTURE_COUNT} upcoming occurrences`
-        : existing
-          ? "Task saved"
-          : "Task added",
-    );
+    announce(existing ? "Task saved" : "Task added");
   } catch (error) {
     showStorageError(error.message || "The task could not be saved.");
   }
@@ -925,34 +855,8 @@ taskForm.addEventListener("submit", async (event) => {
 deleteButton.addEventListener("click", () => {
   const existing = tasks.find((task) => task.id === editingTaskId);
   if (!existing) return;
-  const message = existing.recurrence
-    ? "Delete this occurrence only? Other dates in the series will remain."
-    : "Delete this task? You can undo this for 6 seconds.";
-  if (!window.confirm(message)) return;
+  if (!window.confirm("Delete this task? You can undo this for 6 seconds.")) return;
   void permanentlyDelete(existing, true);
-});
-
-deleteSeriesButton.addEventListener("click", async () => {
-  const existing = tasks.find((task) => task.id === editingTaskId);
-  if (!existing?.recurrence) return;
-  const shouldDelete = window.confirm(
-    "Delete every open occurrence in this series? Completed occurrences will stay in Review.",
-  );
-  if (!shouldDelete) return;
-  try {
-    const result = await deleteTaskSeries(existing.recurrence.seriesId);
-    const deletedIds = new Set(result.deletedIds);
-    const updatedById = new Map(result.updatedTasks.map((task) => [task.id, task]));
-    tasks = tasks
-      .filter((task) => !deletedIds.has(task.id))
-      .map((task) => updatedById.get(task.id) ?? task);
-    closeTaskDialog();
-    render();
-    clearStorageError();
-    announce("Repeating series deleted. Completed occurrences were kept.");
-  } catch (error) {
-    showStorageError(error.message || "The repeating series could not be deleted.");
-  }
 });
 
 archiveButton.addEventListener("click", async () => {

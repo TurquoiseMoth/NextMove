@@ -118,6 +118,34 @@ test("stored task validation rejects malformed schedules", () => {
   assert.equal(validateStoredTask(storedTask({ status: "done" })), false);
 });
 
+test("stored, canonical and imported tasks preserve valid repeat metadata", () => {
+  const task = storedTask({
+    schedule: { startAt: 10, endAt: 20, timeZone: "UTC" },
+    recurrence: {
+      seriesId: "series-1",
+      interval: 1,
+      unit: "week",
+      index: 0,
+      nextIndex: 1,
+    },
+  });
+  assert.equal(validateStoredTask(task, { strict: true }), true);
+  assert.deepEqual(normalizeStoredTask(task), task);
+  assert.deepEqual(canonicalTask(task), task);
+  assert.deepEqual(normalizeImportedTask(task), task);
+  assert.equal(
+    validateStoredTask(
+      { ...task, recurrence: { ...task.recurrence, unit: "month" } },
+      { strict: true },
+    ),
+    false,
+  );
+  assert.equal(
+    validateStoredTask({ ...task, schedule: null }, { strict: true }),
+    false,
+  );
+});
+
 test("strict stored validation rejects unknown fields and incoherent completion", () => {
   assert.equal(
     validateStoredTask(storedTask({ targetDate: "2026-12-06" }), { strict: true }),

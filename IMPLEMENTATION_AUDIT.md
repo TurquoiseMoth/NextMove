@@ -232,3 +232,18 @@ behavior.
 | Deployment preparation | PASS | Static-server script and `DEPLOYMENT.md` document deployment, MIME types, HTTPS, service-worker updates, and offline verification. |
 | Responsive browser matrix | PASS | Automated 360, 390, 430, 768, 1024, 1280, and 1440 px checks found no horizontal overflow. |
 | Physical-device and platform behavior | NOT TESTED | iOS/Android Home Screen behavior, native screen readers, storage pressure, and closed-app alarms cannot be demonstrated in this environment. |
+
+## User-requested follow-up
+
+- The single approved optional game is now presented as **Glyph Shift**. Its existing
+  `signal-run` module and IndexedDB keys remain internal for compatibility; the game remains
+  independent of task, focus, calendar, and review statistics.
+- Today tasks can repeat daily or weekly. The next occurrence is created atomically with
+  completion, only after completion, in the existing tasks store. Reopening an occurrence does
+  not create another one; missed dates are skipped rather than backfilled.
+- The project accent is now `#5DD1CF`, with contrast-safe foreground tokens in light and dark
+  themes. The application-shell cache includes the recurrence module.
+- `NextMoveAISpec.md` was not modified. No additional games, stores, services, or tracking were
+  introduced.
+- Tests for this follow-up were intentionally not run at the user's request; these changes
+  remain unverified by automated test execution.

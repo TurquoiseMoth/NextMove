@@ -53,10 +53,10 @@ export function playCompletionSound() {
 
 export function playSignalRunHit(multiplier = 1) {
   const pitch = Math.min(1.3, 1 + Math.max(0, Math.min(4, multiplier - 1)) * 0.06);
-  playTone({ frequency: 520 * pitch, duration: 0.09, volume: 0.07, type: "triangle" });
+  playTone({ frequency: 600 * pitch, duration: 0.11, volume: 0.085, type: "triangle" });
   window.setTimeout(() => {
-    playTone({ frequency: 780 * pitch, duration: 0.08, volume: 0.045, type: "sine" });
-  }, 45);
+    playTone({ frequency: 900 * pitch, duration: 0.1, volume: 0.055, type: "sine" });
+  }, 55);
 }
 
 export function playSignalRunRecord() {

@@ -22,12 +22,15 @@
   --text: #202521;
   --muted: #59625b;
   --line: #dadcd6;
-  --accent: #315bcb;
-  --accent-strong: #24479f;
-  --accent-soft: #e8edff;
+  --accent: #5dd1cf;
+  --accent-strong: #155e5c;
+  --accent-soft: #e1f5f2;
+  --accent-ink: #123331;
+  --accent-on-strong: #ffffff;
   --warning: #7a5210;
   --danger: #a33f39;
   --danger-soft: #f7e9e7;
+  --danger-ink: #ffffff;
   --completed: #6d766e;
   --success: #2f6b4d;
   --success-soft: #e6f0ea;
@@ -66,12 +69,15 @@
   --text: #f1f3ef;
   --muted: #adb7af;
   --line: #39443c;
-  --accent: #91a9ff;
-  --accent-strong: #b3c4ff;
-  --accent-soft: #29375d;
+  --accent: #5dd1cf;
+  --accent-strong: #9ce9e5;
+  --accent-soft: #214342;
+  --accent-ink: #102b29;
+  --accent-on-strong: #102b29;
   --warning: #f0c36a;
   --danger: #f08d84;
   --danger-soft: #3a2522;
+  --danger-ink: #351311;
   --completed: #919b93;
   --success: #8fc7a8;
   --success-soft: #22352b;
@@ -129,7 +135,7 @@ button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 dialog:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--accent-strong);
   outline-offset: 2px;
 }
 
@@ -264,7 +270,7 @@ dialog:focus-visible {
 }
 .nav-item.is-active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: 700;
 }
 .nav-item:hover,
@@ -411,7 +417,7 @@ dialog:focus-visible {
 }
 .day-name {
   margin: 0 0 6px;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: var(--text-small);
   line-height: 1.2;
   font-weight: 700;
@@ -452,7 +458,7 @@ dialog:focus-visible {
 }
 .icon-button:hover {
   background: var(--surface-subtle);
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .icon-button svg {
   width: 20px;
@@ -469,7 +475,7 @@ dialog:focus-visible {
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: var(--text-small);
   font-weight: 700;
   cursor: pointer;
@@ -536,7 +542,7 @@ dialog:focus-visible {
 }
 .next-move-label {
   margin: 0;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: 12px;
   font-weight: 750;
   letter-spacing: 0.09em;
@@ -579,7 +585,7 @@ dialog:focus-visible {
   font-weight: 650;
 }
 .state-label.is-active {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .state-label.is-past {
   color: var(--warning);
@@ -727,7 +733,7 @@ dialog:focus-visible {
   overflow-wrap: anywhere;
 }
 .task-title:hover {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .task-state {
   grid-column: 1;
@@ -740,7 +746,7 @@ dialog:focus-visible {
 }
 .is-current .task-state,
 .is-active .task-state {
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: 650;
 }
 .is-completed .task-title {
@@ -827,7 +833,7 @@ dialog:focus-visible {
   width: 14px;
   height: 14px;
   fill: none;
-  stroke: #ffffff;
+  stroke: var(--accent-ink);
   stroke-width: 2.6;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1015,19 +1021,19 @@ dialog:focus-visible {
   border-color: var(--accent);
 }
 .calendar-day-chip.is-today:not(.is-selected) .chip-daynum {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .calendar-day-chip.is-selected {
   border-color: var(--accent);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 .calendar-day-chip.is-selected .chip-weekday,
 .calendar-day-chip.is-selected .chip-daynum {
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 .calendar-day-chip.is-selected .chip-dot.has-tasks {
-  background: #ffffff;
+  background: var(--accent-ink);
 }
 
 .calendar-timeline-shell {
@@ -1106,7 +1112,7 @@ dialog:focus-visible {
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1201,7 +1207,7 @@ dialog:focus-visible {
   background: var(--accent-soft);
 }
 .calendar-event.is-current .calendar-event-meta {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 .calendar-event.is-past {
   border-left-color: var(--warning);
@@ -1266,7 +1272,7 @@ dialog:focus-visible {
 .focus-preset.is-selected {
   border-color: var(--accent);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 .focus-preset:disabled {
   cursor: not-allowed;
@@ -1428,7 +1434,7 @@ dialog:focus-visible {
 }
 .review-period-option.is-selected {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 
 .review-summary {
@@ -1497,7 +1503,7 @@ dialog:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 .review-day-today {
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1549,7 +1555,7 @@ dialog:focus-visible {
   overflow-wrap: anywhere;
 }
 .review-task-link:hover {
-  color: var(--accent);
+  color: var(--accent-strong);
   text-decoration-color: var(--accent);
 }
 
@@ -1567,8 +1573,8 @@ dialog:focus-visible {
   border: 0;
   border-radius: 999px;
   background: var(--accent);
-  color: #ffffff;
-  box-shadow: 0 8px 22px rgba(49, 91, 203, 0.26);
+  color: var(--accent-ink);
+  box-shadow: 0 8px 22px rgba(31, 136, 133, 0.22);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1580,6 +1586,7 @@ dialog:focus-visible {
 }
 .capture-button:hover {
   background: var(--accent-strong);
+  color: var(--accent-on-strong);
 }
 .capture-button svg {
   width: 21px;
@@ -1597,9 +1604,9 @@ dialog:focus-visible {
   height: 21px;
   padding: 0 5px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.32);
-  color: #ffffff;
+  background: rgba(18, 51, 49, 0.1);
+  border: 1px solid rgba(18, 51, 49, 0.22);
+  color: var(--accent-ink);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
@@ -1670,7 +1677,8 @@ dialog::backdrop {
   border: 0;
   min-width: 0;
 }
-.schedule-fieldset legend {
+.schedule-fieldset legend,
+.repeat-fieldset legend {
   padding: 0;
   margin-bottom: 10px;
   color: var(--muted);
@@ -1685,6 +1693,24 @@ dialog::backdrop {
 .schedule-proposal {
   color: var(--warning);
   font-weight: 600;
+}
+.repeat-fieldset {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.repeat-fieldset select {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  padding: 0 12px;
+}
+.repeat-fieldset:disabled {
+  opacity: 0.65;
 }
 .form-error {
   min-height: 20px;
@@ -1727,11 +1753,12 @@ dialog::backdrop {
 .primary-button {
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 .primary-button:hover:not(:disabled) {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
+  color: var(--accent-on-strong);
 }
 .text-button:disabled,
 .primary-button:disabled {
@@ -1749,10 +1776,12 @@ dialog::backdrop {
 .danger-primary {
   background: var(--danger);
   border-color: var(--danger);
+  color: var(--danger-ink);
 }
 .danger-primary:hover:not(:disabled) {
   background: var(--danger);
   filter: brightness(0.92);
+  color: var(--danger-ink);
 }
 
 /* ---------------------------------------------------------------- */
@@ -1822,7 +1851,7 @@ dialog::backdrop {
 .theme-option.is-active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
 }
 .toggle-row {
   display: flex;
@@ -1987,7 +2016,7 @@ dialog::backdrop {
 }
 
 /* ---------------------------------------------------------------- */
-/* Signal Run                                                        */
+/* Glyph Shift                                                       */
 /* ---------------------------------------------------------------- */
 
 .break-card {
@@ -2052,7 +2081,7 @@ dialog::backdrop {
 }
 .game-kicker {
   margin: 0 0 8px;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: 12px;
   font-weight: 750;
   letter-spacing: 0.1em;
@@ -2094,7 +2123,7 @@ dialog::backdrop {
 }
 .game-countdown {
   margin: 0 0 6px;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-family: var(--font-display);
   font-size: clamp(30px, 5vw, 44px);
   font-weight: 750;
@@ -2187,11 +2216,17 @@ dialog::backdrop {
 .signal-tile.is-target {
   border: 2px solid var(--accent-strong);
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
   transform: scale(0.97);
 }
-:root[data-theme="dark"] .signal-tile.is-target {
-  color: #151916;
+.signal-glyph {
+  width: clamp(24px, 4vw, 34px);
+  height: clamp(24px, 4vw, 34px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .signal-tile.is-hit {
   border-color: var(--success);
@@ -2543,7 +2578,7 @@ body.is-game-open .capture-button {
     stroke-linejoin: round;
   }
   .mobile-nav-item.is-active {
-    color: var(--accent);
+    color: var(--accent-strong);
   }
   .capture-button {
     width: 56px;

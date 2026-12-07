@@ -1,5 +1,6 @@
 import {
   comboMultiplier,
+  comboGlyphStage,
   createPausedRound,
   createRoundState,
   expireTarget,
@@ -26,6 +27,33 @@ import {
 
 const TICK_MS = 100;
 const COUNTDOWN_MS = 3_000;
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
+function createComboGlyph(combo) {
+  const svg = document.createElementNS(SVG_NAMESPACE, "svg");
+  svg.setAttribute("class", "signal-glyph");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+
+  const shapes = [
+    ["line", { x1: 4, y1: 12, x2: 20, y2: 12 }],
+    ["polyline", { points: "5 9 12 15 19 9" }],
+    ["polygon", { points: "12 3 21 20 3 20" }],
+    ["rect", { x: 5, y: 5, width: 14, height: 14 }],
+    ["polygon", { points: "12 3 21 10 18 21 6 21 3 10" }],
+    ["polygon", { points: "12 3 20 7 20 17 12 21 4 17 4 7" }],
+    ["path", { d: "M3 8h6M1 12h8M3 16h6m3-10 8 6-8 6" }],
+  ];
+  const shapeIndex = comboGlyphStage(combo);
+  const [elementName, attributes] = shapes[shapeIndex];
+  const shape = document.createElementNS(SVG_NAMESPACE, elementName);
+  for (const [name, value] of Object.entries(attributes)) {
+    shape.setAttribute(name, String(value));
+  }
+  svg.append(shape);
+  return svg;
+}
 
 export function createSignalRunController({
   announce = () => {},
@@ -109,9 +137,19 @@ export function createSignalRunController({
       tile.classList.toggle("is-target", active);
       tile.setAttribute(
         "aria-label",
-        `Row ${row}, column ${column}: ${active ? "signal, tap now" : "empty"}`,
+        `Row ${row}, column ${column}: ${
+          active
+            ? `signal, tap now${round.combo > 0 ? `, ${round.combo} hit combo` : ""}`
+            : "empty"
+        }`,
       );
-      tile.textContent = active ? "SIGNAL" : "";
+      const glyph = active ? String(comboGlyphStage(round.combo)) : "";
+      if (tile.dataset.glyph !== glyph) {
+        tile.replaceChildren();
+        if (active) tile.append(createComboGlyph(round.combo));
+        if (glyph) tile.dataset.glyph = glyph;
+        else delete tile.dataset.glyph;
+      }
     }
   }
 
@@ -169,13 +207,13 @@ export function createSignalRunController({
     elements.finalHits.textContent = String(round.hits);
     elements.record.hidden = !result.isRecord;
     render();
-    announce(`Signal Run finished. Score ${round.score}${result.isRecord ? ". New personal best." : "."}`);
+    announce(`Glyph Shift finished. Score ${round.score}${result.isRecord ? ". New personal best." : "."}`);
 
     Promise.all([saveSignalRunStats(stats), clearSignalRunSession()])
       .then(() => {
         if (result.isRecord && soundEnabled) playSignalRunRecord();
       })
-      .catch((error) => reportError(error, "The Signal Run result could not be saved."));
+      .catch((error) => reportError(error, "The Glyph Shift result could not be saved."));
   }
 
   function tick() {
@@ -185,7 +223,7 @@ export function createSignalRunController({
       if (currentTime >= countdownEndsAt) {
         phase = "live";
         round = createRoundState({ now: currentTime, random });
-        announce("Signal Run started. Tap the lit tile.");
+        announce("Glyph Shift started. Tap the lit tile.");
       }
     } else if (phase === "live") {
       if (remainingRoundMs(round, currentTime) <= 0) {
@@ -223,7 +261,7 @@ export function createSignalRunController({
         phase = "ready";
         render();
       }
-      reportError(error, "The previous Signal Run session could not be cleared.");
+      reportError(error, "The previous Glyph Shift session could not be cleared.");
     } finally {
       pendingActions -= 1;
     }
@@ -253,9 +291,9 @@ export function createSignalRunController({
     pendingActions += 1;
     try {
       await saveSignalRunSession(pausedSnapshot);
-      announce(reason === "hidden" ? "Signal Run paused because the page is hidden." : "Signal Run paused.");
+      announce(reason === "hidden" ? "Glyph Shift paused because the page is hidden." : "Glyph Shift paused.");
     } catch (error) {
-      reportError(error, "The paused Signal Run session could not be saved.");
+      reportError(error, "The paused Glyph Shift session could not be saved.");
     } finally {
       pendingActions -= 1;
     }
@@ -286,9 +324,9 @@ export function createSignalRunController({
       render();
       if (audioReady) void audioReady;
       scheduleTick();
-      announce("Signal Run resumed.");
+      announce("Glyph Shift resumed.");
     } catch (error) {
-      reportError(error, "The paused Signal Run session could not be resumed.");
+      reportError(error, "The paused Glyph Shift session could not be resumed.");
     } finally {
       pendingActions -= 1;
     }
@@ -305,7 +343,7 @@ export function createSignalRunController({
       roundFinalized = false;
       render();
     } catch (error) {
-      reportError(error, "The paused Signal Run session could not be cleared.");
+      reportError(error, "The paused Glyph Shift session could not be cleared.");
     } finally {
       pendingActions -= 1;
     }
@@ -383,7 +421,7 @@ export function createSignalRunController({
     } catch (error) {
       soundEnabled = previous;
       elements.sound.checked = previous;
-      reportError(error, "The Signal Run sound preference could not be saved.");
+      reportError(error, "The Glyph Shift sound preference could not be saved.");
     }
   });
 
@@ -397,11 +435,11 @@ export function createSignalRunController({
         if (stored.pausedRound) {
           pausedSnapshot = stored.pausedRound;
           phase = "paused";
-          announce("A paused Signal Run round is ready to resume.");
+          announce("A paused Glyph Shift round is ready to resume.");
         }
       } catch (error) {
         stats = { bestScore: null, lastScore: null, lastPlayedAt: null, roundsPlayed: 0 };
-        reportError(error, "Signal Run records could not be loaded.");
+        reportError(error, "Glyph Shift records could not be loaded.");
       }
       initialized = true;
       render();

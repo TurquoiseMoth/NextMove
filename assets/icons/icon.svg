@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3D7AF7"/>
-      <stop offset="55%" stop-color="#2456D3"/>
-      <stop offset="100%" stop-color="#153596"/>
+      <stop offset="0%" stop-color="#82E5DF"/>
+      <stop offset="55%" stop-color="#42BDB9"/>
+      <stop offset="100%" stop-color="#196F70"/>
     </linearGradient>
     <linearGradient id="rim-grad" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34"/>
       <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
     </linearGradient>
     <linearGradient id="spark-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7AF5C8"/>
-      <stop offset="100%" stop-color="#28C98D"/>
+      <stop offset="0%" stop-color="#EDFFF9"/>
+      <stop offset="100%" stop-color="#5DD1CF"/>
     </linearGradient>
   </defs>
 
@@ -23,13 +23,13 @@
   <line x1="164" y1="136" x2="164" y2="376" stroke="#FFFFFF" stroke-opacity="0.36" stroke-width="22" stroke-linecap="round"/>
 
   <!-- Upper future waypoint -->
-  <circle cx="164" cy="136" r="20" fill="#B9D0FF"/>
+  <circle cx="164" cy="136" r="20" fill="#D9F5F1"/>
 
   <!-- Lower completed waypoint -->
   <circle cx="164" cy="376" r="22" fill="url(#spark-grad)"/>
 
   <!-- Active "Next Move" waypoint ring + spark core -->
-  <circle cx="164" cy="256" r="52" fill="#1E4AC0" stroke="#FFFFFF" stroke-width="22"/>
+  <circle cx="164" cy="256" r="52" fill="#176C6D" stroke="#FFFFFF" stroke-width="22"/>
   <circle cx="164" cy="256" r="20" fill="url(#spark-grad)"/>
 
   <!-- Forward "Next Move" arrow/chevron -->

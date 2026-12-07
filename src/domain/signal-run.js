@@ -52,15 +52,9 @@ export function comboMultiplier(combo) {
   );
 }
 
-export function comboIconName(combo) {
+export function comboGlyphStage(combo) {
   const safeCombo = nonNegativeInteger(combo) ? combo : 0;
-  if (safeCombo <= 1) return "line";
-  if (safeCombo === 2) return "caret";
-  if (safeCombo === 3) return "triangle";
-  if (safeCombo === 4) return "square";
-  if (safeCombo === 5) return "pentagon";
-  if (safeCombo === 6) return "hexagon";
-  return "speed";
+  return Math.min(Math.max(0, safeCombo - 1), 6);
 }
 
 export function pointsForCombo(combo) {

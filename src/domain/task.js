@@ -6,10 +6,10 @@ const TASK_FIELDS = new Set([
   "title",
   "status",
   "schedule",
-  "recurrence",
   "createdAt",
   "updatedAt",
   "completedAt",
+  "recurrence",
 ]);
 
 const ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -27,6 +27,29 @@ function isPlainObject(value) {
 
 export function isTimestamp(value) {
   return Number.isFinite(value) && value >= 0 && value <= 8.64e15;
+}
+
+export function isValidTaskRecurrence(recurrence) {
+  if (!isPlainObject(recurrence)) return false;
+  const keys = Object.keys(recurrence);
+  return (
+    keys.length === 5 &&
+    keys.includes("seriesId") &&
+    keys.includes("interval") &&
+    keys.includes("unit") &&
+    keys.includes("index") &&
+    keys.includes("nextIndex") &&
+    typeof recurrence.seriesId === "string" &&
+    ID_PATTERN.test(recurrence.seriesId) &&
+    Number.isInteger(recurrence.interval) &&
+    recurrence.interval >= 1 &&
+    recurrence.interval <= 365 &&
+    (recurrence.unit === "day" || recurrence.unit === "week") &&
+    Number.isSafeInteger(recurrence.index) &&
+    recurrence.index >= 0 &&
+    Number.isSafeInteger(recurrence.nextIndex) &&
+    recurrence.nextIndex > recurrence.index
+  );
 }
 
 function parseLocalDateParts(dateValue) {
@@ -155,31 +178,6 @@ function hasValidScheduleShape(schedule) {
   );
 }
 
-export function isValidTaskRecurrence(recurrence) {
-  if (!isPlainObject(recurrence)) return false;
-  const keys = Object.keys(recurrence);
-  return (
-    keys.length === 5 &&
-    keys.includes("seriesId") &&
-    keys.includes("interval") &&
-    keys.includes("unit") &&
-    keys.includes("index") &&
-    keys.includes("nextIndex") &&
-    typeof recurrence.seriesId === "string" &&
-    ID_PATTERN.test(recurrence.seriesId) &&
-    Number.isInteger(recurrence.interval) &&
-    recurrence.interval >= 1 &&
-    recurrence.interval <= 365 &&
-    (recurrence.unit === "day" || recurrence.unit === "week") &&
-    Number.isInteger(recurrence.index) &&
-    recurrence.index >= 0 &&
-    recurrence.index <= 1_000_000_000 &&
-    Number.isInteger(recurrence.nextIndex) &&
-    recurrence.nextIndex > recurrence.index &&
-    recurrence.nextIndex <= 1_000_000_000
-  );
-}
-
 /**
  * Validates a stored task. `strict` additionally rejects unknown top-level
  * fields and non-canonical state combinations; used for imports.
@@ -201,7 +199,7 @@ export function validateStoredTask(task, { strict = false } = {}) {
   if (
     task.recurrence !== undefined &&
     task.recurrence !== null &&
-    (!hasValidScheduleShape(task.schedule) || !isValidTaskRecurrence(task.recurrence))
+    (!isValidTaskRecurrence(task.recurrence) || !task.schedule)
   ) {
     return false;
   }
@@ -233,8 +231,9 @@ export function normalizeStoredTask(task) {
     updatedAt: task.updatedAt,
     completedAt: task.completedAt ?? null,
   };
-  if (Object.hasOwn(task, "recurrence")) {
-    normalized.recurrence = task.recurrence === null ? null : { ...task.recurrence };
+  if (task.recurrence !== undefined) {
+    normalized.recurrence =
+      task.recurrence === null ? null : { ...task.recurrence };
   }
   return validateStoredTask(normalized) ? normalized : null;
 }
@@ -264,8 +263,9 @@ export function canonicalTask(task) {
     updatedAt: task.updatedAt,
     completedAt: task.completedAt ?? null,
   };
-  if (Object.hasOwn(task, "recurrence")) {
-    canonical.recurrence = task.recurrence === null ? null : { ...task.recurrence };
+  if (task.recurrence !== undefined) {
+    canonical.recurrence =
+      task.recurrence === null ? null : { ...task.recurrence };
   }
   return canonical;
 }

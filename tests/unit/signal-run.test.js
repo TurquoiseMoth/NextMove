@@ -5,6 +5,7 @@ import {
   SIGNAL_RUN_ROUND_MS,
   SIGNAL_RUN_START_TARGET_MS,
   SIGNAL_RUN_TILE_COUNT,
+  comboGlyphStage,
   comboMultiplier,
   createEmptyGameStats,
   createPausedRound,
@@ -54,6 +55,13 @@ test("combo multiplier grows every five hits and caps at five", () => {
   assert.equal(pointsForCombo(0), 10);
   assert.equal(pointsForCombo(5), 20);
   assert.equal(pointsForCombo(25), 50);
+});
+
+test("combo glyph advances through each shape and holds on speed marks", () => {
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 6, 7, 8, -1].map(comboGlyphStage),
+    [0, 0, 1, 2, 3, 4, 5, 6, 6, 0],
+  );
 });
 
 test("targets never repeat and deterministic random sources give stable picks", () => {

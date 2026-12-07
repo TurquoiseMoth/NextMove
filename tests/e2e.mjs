@@ -280,6 +280,54 @@ try {
   await page.waitForSelector("#dayline .dayline-group-heading");
   assert.match(await page.locator("#dayline-count").innerText(), /1 completed/);
 
+  step("Daily repeats create the next task only on completion");
+  await page.click("#capture-button");
+  await page.fill("#task-title", "Daily reflection");
+  await page.fill("#task-date", tomorrowValue);
+  await page.fill("#task-start", "11:00");
+  await page.fill("#task-end", "11:30");
+  await page.selectOption("#task-repeat-pattern", "daily");
+  await page.click("#save-task");
+  await page.waitForSelector("#task-dialog", { state: "hidden" });
+  let repeatedRow = page.locator("#dayline .dayline-item", { hasText: "Daily reflection" });
+  assert.match(await repeatedRow.locator(".task-state").innerText(), /Repeats daily/);
+  await repeatedRow.locator(".check-button").click();
+  await page.waitForFunction(
+    () => [...document.querySelectorAll("#dayline .dayline-item")]
+      .some((row) => row.textContent.includes("Daily reflection") && row.classList.contains("is-completed")),
+    null,
+    { timeout: 5_000 },
+  );
+  await page.click("#next-day");
+  await page.waitForFunction(
+    () => [...document.querySelectorAll("#dayline .dayline-item")]
+      .some((row) => row.textContent.includes("Daily reflection")),
+    null,
+    { timeout: 5_000 },
+  );
+  assert.equal(await page.locator("#dayline .dayline-item", { hasText: "Daily reflection" }).count(), 1);
+  await page.click("#previous-day");
+  repeatedRow = page.locator("#dayline .dayline-item", { hasText: "Daily reflection" });
+  await repeatedRow.locator(".check-button").click();
+  await page.waitForFunction(
+    () => [...document.querySelectorAll("#dayline .dayline-item")]
+      .some((row) =>
+        row.textContent.includes("Daily reflection") &&
+        row.querySelector(".check-button")?.getAttribute("aria-label") === "Complete: Daily reflection",
+      ),
+    null,
+    { timeout: 5_000 },
+  );
+  await repeatedRow.locator(".check-button").click();
+  await page.waitForFunction(
+    () => [...document.querySelectorAll("#dayline .dayline-item")]
+      .some((row) => row.textContent.includes("Daily reflection") && row.classList.contains("is-completed")),
+    null,
+    { timeout: 5_000 },
+  );
+  await page.click("#next-day");
+  assert.equal(await page.locator("#dayline .dayline-item", { hasText: "Daily reflection" }).count(), 1);
+
   step("Archives from the editor, restores from Settings, and focuses the trigger");
   await captureInboxTask(page, "Archive me");
   await openTask(page, "Archive me");
@@ -443,7 +491,7 @@ try {
   );
   assert.equal(
     await page.locator('meta[name="theme-color"]').getAttribute("content"),
-    "#151916",
+    "#5DD1CF",
   );
   assert.equal(
     await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
@@ -458,7 +506,7 @@ try {
   );
   assert.equal(
     await page.locator('meta[name="theme-color"]').getAttribute("content"),
-    "#F5F4EF",
+    "#5DD1CF",
   );
 
   step("Settings and Focus sound preferences stay in sync");
@@ -482,7 +530,7 @@ try {
   await page.click("#close-settings-dialog");
   await page.waitForSelector("#settings-dialog", { state: "hidden" });
 
-  step("Signal Run accepts input, pauses safely, and restores a paused round");
+  step("Glyph Shift accepts input, pauses safely, and restores a paused round");
   await page.addInitScript(() => {
     const realNow = Date.now.bind(Date);
     window.__signalRunTestNow = null;
@@ -499,7 +547,7 @@ try {
   await page.waitForSelector("#signal-run-panel:not([hidden])");
   assert.equal(await page.locator("#signal-run-grid .signal-tile").count(), 9);
   assert.equal(await page.locator("#signal-run-sound").isChecked(), false);
-  await page.screenshot({ path: path.join(ARTIFACTS, "signal-run-ready.png"), fullPage: true });
+  await page.screenshot({ path: path.join(ARTIFACTS, "glyph-shift-ready.png"), fullPage: true });
   await page.click("#signal-run-play");
   await page.waitForFunction(
     () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
@@ -522,6 +570,33 @@ try {
     () => document.querySelector("#signal-run-score")?.textContent === "20",
     null,
     { timeout: 2_000 },
+  );
+  const glyphStages = [
+    ["30", "polyline"],
+    ["40", "polygon", "12 3 21 20 3 20"],
+    ["50", "rect"],
+    ["60", "polygon", "12 3 21 10 18 21 6 21 3 10"],
+    ["70", "polygon", "12 3 20 7 20 17 12 21 4 17 4 7"],
+    ["80", "path"],
+  ];
+  for (const [score, elementName, points] of glyphStages) {
+    await page.locator("#signal-run-grid .signal-tile.is-target").click();
+    await page.waitForFunction(
+      (expected) => document.querySelector("#signal-run-score")?.textContent === expected,
+      score,
+      { timeout: 2_000 },
+    );
+    const shape = page.locator("#signal-run-grid .signal-tile.is-target .signal-glyph > *");
+    assert.equal(await shape.evaluate((element) => element.tagName.toLowerCase()), elementName);
+    if (points) assert.equal(await shape.getAttribute("points"), points);
+  }
+  await page.locator("#signal-run-grid .signal-tile:not(.is-target):not(:disabled)").first().click();
+  assert.equal(await page.locator("#signal-run-combo-note").innerText(), "0 hits");
+  assert.equal(
+    await page.locator("#signal-run-grid .signal-tile.is-target .signal-glyph > *").evaluate(
+      (element) => element.tagName.toLowerCase(),
+    ),
+    "line",
   );
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", { configurable: true, value: true });
@@ -552,7 +627,7 @@ try {
   await page.click("#signal-run-restart");
   await page.waitForSelector("#signal-run-ready:not([hidden])");
 
-  step("Signal Run records completed rounds exactly once and persists personal best");
+  step("Glyph Shift records completed rounds exactly once and persists personal best");
   await page.click("#signal-run-play");
   await page.waitForFunction(
     () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
@@ -622,7 +697,7 @@ try {
   const exported = JSON.parse(await readFile(downloadPath, "utf8"));
   assert.equal(exported.schemaVersion, 2);
   assert.equal(exported.app, "NextMove");
-  assert.equal(exported.tasks.length, 3);
+  assert.equal(exported.tasks.length, 5);
   assert.ok(exported.focusSessions.length >= 2);
   assert.deepEqual(Object.keys(exported.settings).sort(), ["focusSoundEnabled", "theme"]);
   mkdirSync(ARTIFACTS, { recursive: true });
@@ -797,7 +872,7 @@ try {
   const gameOverflow = await mobilePage.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
-  assert.ok(gameOverflow <= 1, `Mobile Signal Run overflows by ${gameOverflow}px`);
+  assert.ok(gameOverflow <= 1, `Mobile Glyph Shift overflows by ${gameOverflow}px`);
   await mobilePage.click("#signal-run-play");
   await mobilePage.waitForFunction(
     () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
@@ -810,7 +885,7 @@ try {
       return rect.width >= 44 && rect.height >= 44;
     }),
   ), true);
-  await mobilePage.screenshot({ path: path.join(ARTIFACTS, "signal-run-mobile.png"), fullPage: true });
+  await mobilePage.screenshot({ path: path.join(ARTIFACTS, "glyph-shift-mobile.png"), fullPage: true });
   await mobilePage.locator("#signal-run-grid .signal-tile.is-target").click();
   await mobilePage.waitForFunction(
     () => document.querySelector("#signal-run-score")?.textContent === "10",

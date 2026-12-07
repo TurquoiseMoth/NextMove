@@ -1,23 +1,15 @@
-import { createTaskId, isValidTaskRecurrence } from "./task.js";
+import { createTaskId, isTimestamp, isValidTaskRecurrence } from "./task.js";
 
-export const RECURRING_TASK_FUTURE_COUNT = 12;
-
-function isValidInterval(interval, unit) {
-  return (
-    Number.isInteger(interval) &&
-    interval >= 1 &&
-    interval <= 365 &&
-    (unit === "day" || unit === "week")
-  );
+function intervalDays(recurrence) {
+  return recurrence.interval * (recurrence.unit === "week" ? 7 : 1);
 }
 
-function addIntervals(schedule, interval, unit, count) {
+function addIntervals(schedule, recurrence, count) {
   const firstStart = new Date(schedule.startAt);
-  const dayOffset = interval * count * (unit === "week" ? 7 : 1);
   const startAt = new Date(
     firstStart.getFullYear(),
     firstStart.getMonth(),
-    firstStart.getDate() + dayOffset,
+    firstStart.getDate() + intervalDays(recurrence) * count,
     firstStart.getHours(),
     firstStart.getMinutes(),
     firstStart.getSeconds(),
@@ -30,29 +22,19 @@ function addIntervals(schedule, interval, unit, count) {
   };
 }
 
-export function createRecurringTaskBatch(task, interval, unit, makeId = createTaskId) {
-  if (!task?.schedule || !isValidInterval(interval, unit)) {
-    throw new Error("A repeating task needs a schedule and a valid repeat interval.");
+function localDayNumber(timestamp) {
+  const date = new Date(timestamp);
+  return Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
+}
+
+export function createRecurringTask(task, unit, makeId = createTaskId) {
+  if (!task?.schedule || (unit !== "day" && unit !== "week")) {
+    throw new Error("A repeating task needs a scheduled date and a daily or weekly pattern.");
   }
-  const seriesId = makeId();
-  const nextIndex = RECURRING_TASK_FUTURE_COUNT + 1;
-  return Array.from({ length: RECURRING_TASK_FUTURE_COUNT + 1 }, (_, index) => {
-    const recurrence = {
-      seriesId,
-      interval,
-      unit,
-      index,
-      nextIndex,
-    };
-    return {
-      ...task,
-      id: index === 0 ? task.id : makeId(),
-      schedule: addIntervals(task.schedule, interval, unit, index),
-      status: "open",
-      completedAt: null,
-      recurrence,
-    };
-  });
+  const recurrence = isValidTaskRecurrence(task.recurrence)
+    ? { ...task.recurrence, interval: 1, unit }
+    : { seriesId: makeId(), interval: 1, unit, index: 0, nextIndex: 1 };
+  return { ...task, recurrence };
 }
 
 export function createNextRecurringTaskOccurrence(
@@ -62,38 +44,68 @@ export function createNextRecurringTaskOccurrence(
   makeId = createTaskId,
 ) {
   const recurrence = completedTask?.recurrence;
-  if (!isValidTaskRecurrence(recurrence) || !Array.isArray(seriesTasks)) return null;
+  if (!isValidTaskRecurrence(recurrence)) return null;
+  if (!completedTask.schedule || !Array.isArray(seriesTasks) || !isTimestamp(now)) {
+    throw new Error("The next repeating task could not be calculated from valid task data.");
+  }
 
   const series = seriesTasks.filter(
     (task) => task.recurrence?.seriesId === recurrence.seriesId,
   );
+  if (!series.some((task) => task.id === completedTask.id)) series.push(completedTask);
   if (
     series.some(
-      (task) => task.status === "open" && task.recurrence.index > recurrence.index,
+      (task) =>
+        task.status === "open" &&
+        task.recurrence.index > recurrence.index,
     )
   ) {
     return null;
   }
 
-  const latest = series.reduce(
-    (current, task) => (task.recurrence.index > current.recurrence.index ? task : current),
-    series[0],
+  const latest = series.reduce((current, task) =>
+    task.recurrence.index > current.recurrence.index ? task : current,
   );
-  if (!latest || !latest.schedule) return null;
+  if (!latest.schedule) {
+    throw new Error("The next repeating task could not be created without its schedule.");
+  }
 
-  const nextIndex = Math.max(...series.map((task) => task.recurrence.nextIndex));
-  const steps = nextIndex - latest.recurrence.index;
-  if (steps < 1 || !Number.isInteger(now) || now < 0) return null;
+  let nextIndex = series.reduce(
+    (max, task) => Math.max(max, task.recurrence.nextIndex),
+    0,
+  );
+  let steps = nextIndex - latest.recurrence.index;
+  if (!Number.isSafeInteger(nextIndex) || steps < 1) {
+    throw new Error("The next repeating task index is invalid.");
+  }
 
-  const nextTask = {
+  let schedule = addIntervals(latest.schedule, latest.recurrence, steps);
+  if (schedule.startAt <= now) {
+    const daysBehind = localDayNumber(now) - localDayNumber(schedule.startAt);
+    const skipped = Math.max(0, Math.floor(daysBehind / intervalDays(latest.recurrence)));
+    if (skipped > 0) {
+      steps += skipped;
+      nextIndex += skipped;
+      schedule = addIntervals(latest.schedule, latest.recurrence, steps);
+    }
+    if (schedule.startAt <= now) {
+      steps += 1;
+      nextIndex += 1;
+      schedule = addIntervals(latest.schedule, latest.recurrence, steps);
+    }
+  }
+  if (
+    !isTimestamp(schedule.startAt) ||
+    !isTimestamp(schedule.endAt) ||
+    !Number.isSafeInteger(nextIndex + 1)
+  ) {
+    throw new Error("The next repeating task date is outside the supported range.");
+  }
+
+  return {
     ...latest,
     id: makeId(),
-    schedule: addIntervals(
-      latest.schedule,
-      latest.recurrence.interval,
-      latest.recurrence.unit,
-      steps,
-    ),
+    schedule,
     status: "open",
     completedAt: null,
     createdAt: now,
@@ -104,12 +116,4 @@ export function createNextRecurringTaskOccurrence(
       nextIndex: nextIndex + 1,
     },
   };
-  const updates = series.map((task) => ({
-    ...task,
-    recurrence: {
-      ...task.recurrence,
-      nextIndex: nextIndex + 1,
-    },
-  }));
-  return { task: nextTask, updates };
 }

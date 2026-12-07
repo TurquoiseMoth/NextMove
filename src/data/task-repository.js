@@ -42,6 +42,25 @@ export async function saveTask(task) {
   });
 }
 
+export async function saveTasks(tasks) {
+  if (!Array.isArray(tasks) || tasks.length === 0) {
+    throw new Error("The task batch is empty or invalid.");
+  }
+  const canonical = tasks.map((task) => canonicalTask(task));
+  const ids = new Set(canonical.map((task) => task.id));
+  if (
+    ids.size !== canonical.length ||
+    !canonical.every((task) => validateStoredTask(task, { strict: true }))
+  ) {
+    throw new Error("The task batch contains invalid or duplicate records.");
+  }
+  const db = await getDatabase();
+  await runTransaction(db, ["tasks"], "readwrite", (transaction) => {
+    const store = transaction.objectStore("tasks");
+    for (const task of canonical) store.put(task);
+  });
+}
+
 export async function deleteTask(taskId) {
   if (typeof taskId !== "string" || !taskId) {
     throw new Error("The task could not be deleted because its id is invalid.");
@@ -49,6 +68,37 @@ export async function deleteTask(taskId) {
   const db = await getDatabase();
   await runTransaction(db, ["tasks"], "readwrite", (transaction) => {
     transaction.objectStore("tasks").delete(taskId);
+  });
+}
+
+export async function deleteTaskSeries(seriesId) {
+  if (typeof seriesId !== "string" || !seriesId) {
+    throw new Error("The repeating series could not be deleted because its id is invalid.");
+  }
+  const db = await getDatabase();
+  return runTransaction(db, ["tasks"], "readwrite", (transaction) => {
+    return new Promise((resolve, reject) => {
+      const store = transaction.objectStore("tasks");
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const deletedIds = [];
+        const updatedTasks = [];
+        for (const record of request.result) {
+          const task = normalizeStoredTask(record);
+          if (task?.recurrence?.seriesId !== seriesId) continue;
+          if (task.status === "completed") {
+            delete task.recurrence;
+            store.put(task);
+            updatedTasks.push(task);
+          } else {
+            store.delete(task.id);
+            deletedIds.push(task.id);
+          }
+        }
+        resolve({ deletedIds, updatedTasks });
+      };
+      request.onerror = () => reject(new Error("The repeating series could not be read."));
+    });
   });
 }
 

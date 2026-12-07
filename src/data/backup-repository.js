@@ -41,9 +41,16 @@ export async function replaceAllData({ tasks, focusSessions, settings }) {
       sessionStore.clear();
       for (const task of canonicalTasks) taskStore.put(task);
       for (const session of canonicalSessions) sessionStore.put(session);
-      settingsStore.clear();
-      settingsStore.put({ key: "theme", value: settings.theme });
-      settingsStore.put({ key: "focusSoundEnabled", value: settings.focusSoundEnabled });
+      const readSettings = settingsStore.getAll();
+      readSettings.onsuccess = () => {
+        const independentSettings = readSettings.result.filter((item) =>
+          typeof item.key === "string" && item.key.startsWith("signalRun"),
+        );
+        settingsStore.clear();
+        settingsStore.put({ key: "theme", value: settings.theme });
+        settingsStore.put({ key: "focusSoundEnabled", value: settings.focusSoundEnabled });
+        for (const item of independentSettings) settingsStore.put(item);
+      };
     },
   );
 }

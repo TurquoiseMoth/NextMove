@@ -4,8 +4,8 @@ export const SIGNAL_RUN_BASE_POINTS = 10;
 export const SIGNAL_RUN_COMBO_STEP = 5;
 export const SIGNAL_RUN_MAX_MULTIPLIER = 5;
 export const SIGNAL_RUN_START_TARGET_MS = 1_200;
-export const SIGNAL_RUN_MIN_TARGET_MS = 700;
-export const SIGNAL_RUN_DIFFICULTY_STEP_MS = 30;
+export const SIGNAL_RUN_MIN_TARGET_MS = 850;
+export const SIGNAL_RUN_DIFFICULTY_STEP_MS = 20;
 
 const PAUSED_ROUND_FIELDS = new Set([
   "version",
@@ -50,6 +50,17 @@ export function comboMultiplier(combo) {
     SIGNAL_RUN_MAX_MULTIPLIER,
     1 + Math.floor(safeCombo / SIGNAL_RUN_COMBO_STEP),
   );
+}
+
+export function comboIconName(combo) {
+  const safeCombo = nonNegativeInteger(combo) ? combo : 0;
+  if (safeCombo <= 1) return "line";
+  if (safeCombo === 2) return "caret";
+  if (safeCombo === 3) return "triangle";
+  if (safeCombo === 4) return "square";
+  if (safeCombo === 5) return "pentagon";
+  if (safeCombo === 6) return "hexagon";
+  return "speed";
 }
 
 export function pointsForCombo(combo) {

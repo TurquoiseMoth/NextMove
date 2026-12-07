@@ -50,3 +50,19 @@ export function playTone({ frequency = 440, duration = 0.1, volume = 0.06, type 
 export function playCompletionSound() {
   return playTone({ frequency: 660, duration: 0.24, volume: 0.1 });
 }
+
+export function playSignalRunHit(multiplier = 1) {
+  const pitch = Math.min(1.3, 1 + Math.max(0, Math.min(4, multiplier - 1)) * 0.06);
+  playTone({ frequency: 520 * pitch, duration: 0.09, volume: 0.07, type: "triangle" });
+  window.setTimeout(() => {
+    playTone({ frequency: 780 * pitch, duration: 0.08, volume: 0.045, type: "sine" });
+  }, 45);
+}
+
+export function playSignalRunRecord() {
+  [660, 830, 990].forEach((frequency, index) => {
+    window.setTimeout(() => {
+      playTone({ frequency, duration: 0.13, volume: 0.055, type: "triangle" });
+    }, index * 75);
+  });
+}

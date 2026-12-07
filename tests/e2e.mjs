@@ -479,7 +479,140 @@ try {
     null,
     { timeout: 10_000 },
   );
+  await page.click("#close-settings-dialog");
+  await page.waitForSelector("#settings-dialog", { state: "hidden" });
 
+  step("Signal Run accepts input, pauses safely, and restores a paused round");
+  await page.addInitScript(() => {
+    const realNow = Date.now.bind(Date);
+    window.__signalRunTestNow = null;
+    Date.now = () => window.__signalRunTestNow ?? realNow();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(
+    () => document.querySelector("#inbox-list")?.children.length > 0,
+    null,
+    { timeout: 15_000 },
+  );
+  await page.locator('.nav-item[data-tab="today"]').click();
+  await page.locator('[data-open-game]').first().click();
+  await page.waitForSelector("#signal-run-panel:not([hidden])");
+  assert.equal(await page.locator("#signal-run-grid .signal-tile").count(), 9);
+  assert.equal(await page.locator("#signal-run-sound").isChecked(), false);
+  await page.screenshot({ path: path.join(ARTIFACTS, "signal-run-ready.png"), fullPage: true });
+  await page.click("#signal-run-play");
+  await page.waitForFunction(
+    () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
+    null,
+    { timeout: 8_000 },
+  );
+  assert.equal(await page.locator("#signal-run-grid .signal-tile.is-target").count(), 1);
+  await page.locator("#signal-run-grid .signal-tile.is-target").click({ clickCount: 2 });
+  await page.waitForFunction(
+    () => document.querySelector("#signal-run-score")?.textContent === "10",
+    null,
+    { timeout: 2_000 },
+  );
+  await page.locator("#signal-run-grid .signal-tile:not(.is-target):not(:disabled)").first().click();
+  assert.equal(await page.locator("#signal-run-score").innerText(), "10");
+  assert.equal(await page.locator("#signal-run-combo-note").innerText(), "0 hits");
+  await page.locator("#signal-run-grid .signal-tile.is-target").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    () => document.querySelector("#signal-run-score")?.textContent === "20",
+    null,
+    { timeout: 2_000 },
+  );
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForSelector("#signal-run-paused:not([hidden])");
+  await page.waitForTimeout(100);
+  await page.evaluate(() => {
+    delete document.hidden;
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('.nav-item[data-tab="game"]').click();
+  await page.waitForSelector("#signal-run-paused:not([hidden])");
+  const recoveredPausedTime = await page.locator("#signal-run-paused-time").innerText();
+  await page.waitForTimeout(250);
+  assert.equal(await page.locator("#signal-run-paused-time").innerText(), recoveredPausedTime);
+  await page.click("#signal-run-resume");
+  await page.waitForSelector("#signal-run-live:not([hidden])");
+  await page.locator('.nav-item[data-tab="calendar"]').click();
+  await page.waitForSelector("#calendar-panel:not([hidden])");
+  await page.waitForTimeout(100);
+  await page.locator('.nav-item[data-tab="game"]').click();
+  await page.waitForSelector("#signal-run-paused:not([hidden])");
+  await page.click("#signal-run-resume");
+  await page.waitForSelector("#signal-run-live:not([hidden])");
+  await page.keyboard.press("p");
+  await page.waitForSelector("#signal-run-paused:not([hidden])");
+  await page.click("#signal-run-restart");
+  await page.waitForSelector("#signal-run-ready:not([hidden])");
+
+  step("Signal Run records completed rounds exactly once and persists personal best");
+  await page.click("#signal-run-play");
+  await page.waitForFunction(
+    () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
+    null,
+    { timeout: 8_000 },
+  );
+  await page.evaluate(() => {
+    window.__signalRunStart = Date.now();
+    window.__signalRunTestNow = window.__signalRunStart;
+  });
+  await page.locator("#signal-run-grid .signal-tile.is-target").click();
+  await page.evaluate(() => {
+    window.__signalRunTestNow = window.__signalRunStart + 46_000;
+  });
+  await page.waitForSelector("#signal-run-result:not([hidden])");
+  await page.evaluate(() => {
+    window.__signalRunTestNow = null;
+    delete window.__signalRunStart;
+  });
+  assert.equal(await page.locator("#signal-run-final-score").innerText(), "10");
+  assert.equal(await page.locator("#signal-run-record").isVisible(), true);
+  await page.waitForFunction(
+    () => document.querySelector("#signal-run-side-rounds")?.textContent === "1",
+    null,
+    { timeout: 5_000 },
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('.nav-item[data-tab="game"]').click();
+  await page.waitForSelector("#signal-run-ready:not([hidden])");
+  assert.equal(await page.locator("#game-ready-best").innerText(), "10");
+  assert.equal(await page.locator("#game-ready-last").innerText(), "10");
+
+  await page.click("#signal-run-play");
+  await page.waitForFunction(
+    () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
+    null,
+    { timeout: 8_000 },
+  );
+  await page.evaluate(() => {
+    window.__signalRunStart = Date.now();
+    window.__signalRunTestNow = window.__signalRunStart + 46_000;
+  });
+  await page.waitForSelector("#signal-run-result:not([hidden])");
+  await page.evaluate(() => {
+    window.__signalRunTestNow = null;
+    delete window.__signalRunStart;
+  });
+  assert.equal(await page.locator("#signal-run-final-score").innerText(), "0");
+  await page.waitForFunction(
+    () => document.querySelector("#signal-run-side-rounds")?.textContent === "2",
+    null,
+    { timeout: 5_000 },
+  );
+  assert.equal(await page.locator("#signal-run-side-best").innerText(), "10");
+  assert.equal(await page.locator("#signal-run-side-last").innerText(), "0");
+  await page.click("#signal-run-return");
+  await page.waitForSelector("#today-panel:not([hidden])");
+
+  await page.click("#open-settings");
+  await page.waitForSelector("#settings-dialog[open]");
   step("Exports a complete schema-2 JSON backup");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -595,6 +728,11 @@ try {
   );
   await page.locator('.nav-item[data-tab="today"]').click();
   assert.ok(await page.locator("#today-panel").isVisible());
+  await page.locator('.nav-item[data-tab="game"]').click();
+  await page.waitForSelector("#signal-run-panel:not([hidden])");
+  assert.equal(await page.locator("#game-ready-best").innerText(), "10");
+  await page.locator("#signal-run-exit-top").click();
+  await page.waitForSelector("#today-panel:not([hidden])");
   await page.screenshot({ path: path.join(ARTIFACTS, "desktop-offline.png"), fullPage: true });
   await context.setOffline(false);
 
@@ -652,7 +790,35 @@ try {
   const mobileClock = await mobilePage.locator("#focus-clock").boundingBox();
   assert.ok(mobileClock.width >= 180 && mobileClock.width <= 260);
   await mobilePage.screenshot({ path: path.join(ARTIFACTS, "mobile-focus.png"), fullPage: true });
-  await mobilePage.locator('.mobile-nav-item[data-tab="today"]').click();
+  assert.equal(await mobilePage.locator('#focus-panel [data-open-game]').isVisible(), true);
+  await mobilePage.locator('#focus-panel [data-open-game]').click();
+  await mobilePage.waitForSelector("#signal-run-panel:not([hidden])");
+  assert.equal(await mobilePage.locator("#signal-run-grid .signal-tile").count(), 9);
+  const gameOverflow = await mobilePage.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  assert.ok(gameOverflow <= 1, `Mobile Signal Run overflows by ${gameOverflow}px`);
+  await mobilePage.click("#signal-run-play");
+  await mobilePage.waitForFunction(
+    () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
+    null,
+    { timeout: 8_000 },
+  );
+  assert.equal(await mobilePage.locator("#signal-run-grid").evaluate((grid) =>
+    [...grid.querySelectorAll(".signal-tile")].every((tile) => {
+      const rect = tile.getBoundingClientRect();
+      return rect.width >= 44 && rect.height >= 44;
+    }),
+  ), true);
+  await mobilePage.screenshot({ path: path.join(ARTIFACTS, "signal-run-mobile.png"), fullPage: true });
+  await mobilePage.locator("#signal-run-grid .signal-tile.is-target").click();
+  await mobilePage.waitForFunction(
+    () => document.querySelector("#signal-run-score")?.textContent === "10",
+    null,
+    { timeout: 2_000 },
+  );
+  await mobilePage.click("#signal-run-exit-top");
+  await mobilePage.waitForSelector("#today-panel:not([hidden])");
   await captureInboxTask(mobilePage, "Mobile task");
   await mobilePage.screenshot({ path: path.join(ARTIFACTS, "mobile-today.png"), fullPage: true });
   assert.deepEqual(mobileIssues, []);

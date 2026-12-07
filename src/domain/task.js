@@ -6,6 +6,7 @@ const TASK_FIELDS = new Set([
   "title",
   "status",
   "schedule",
+  "recurrence",
   "createdAt",
   "updatedAt",
   "completedAt",
@@ -154,6 +155,31 @@ function hasValidScheduleShape(schedule) {
   );
 }
 
+export function isValidTaskRecurrence(recurrence) {
+  if (!isPlainObject(recurrence)) return false;
+  const keys = Object.keys(recurrence);
+  return (
+    keys.length === 5 &&
+    keys.includes("seriesId") &&
+    keys.includes("interval") &&
+    keys.includes("unit") &&
+    keys.includes("index") &&
+    keys.includes("nextIndex") &&
+    typeof recurrence.seriesId === "string" &&
+    ID_PATTERN.test(recurrence.seriesId) &&
+    Number.isInteger(recurrence.interval) &&
+    recurrence.interval >= 1 &&
+    recurrence.interval <= 365 &&
+    (recurrence.unit === "day" || recurrence.unit === "week") &&
+    Number.isInteger(recurrence.index) &&
+    recurrence.index >= 0 &&
+    recurrence.index <= 1_000_000_000 &&
+    Number.isInteger(recurrence.nextIndex) &&
+    recurrence.nextIndex > recurrence.index &&
+    recurrence.nextIndex <= 1_000_000_000
+  );
+}
+
 /**
  * Validates a stored task. `strict` additionally rejects unknown top-level
  * fields and non-canonical state combinations; used for imports.
@@ -172,6 +198,13 @@ export function validateStoredTask(task, { strict = false } = {}) {
   if (!isTimestamp(task.createdAt) || !isTimestamp(task.updatedAt)) return false;
 
   if (task.schedule !== null && !hasValidScheduleShape(task.schedule)) return false;
+  if (
+    task.recurrence !== undefined &&
+    task.recurrence !== null &&
+    (!hasValidScheduleShape(task.schedule) || !isValidTaskRecurrence(task.recurrence))
+  ) {
+    return false;
+  }
 
   if (task.completedAt !== null && task.completedAt !== undefined) {
     if (!isTimestamp(task.completedAt)) return false;
@@ -200,6 +233,9 @@ export function normalizeStoredTask(task) {
     updatedAt: task.updatedAt,
     completedAt: task.completedAt ?? null,
   };
+  if (Object.hasOwn(task, "recurrence")) {
+    normalized.recurrence = task.recurrence === null ? null : { ...task.recurrence };
+  }
   return validateStoredTask(normalized) ? normalized : null;
 }
 
@@ -213,7 +249,7 @@ export function normalizeImportedTask(task, { legacy = false } = {}) {
 }
 
 export function canonicalTask(task) {
-  return {
+  const canonical = {
     id: task.id,
     title: task.title,
     status: task.status,
@@ -228,4 +264,8 @@ export function canonicalTask(task) {
     updatedAt: task.updatedAt,
     completedAt: task.completedAt ?? null,
   };
+  if (Object.hasOwn(task, "recurrence")) {
+    canonical.recurrence = task.recurrence === null ? null : { ...task.recurrence };
+  }
+  return canonical;
 }

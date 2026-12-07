@@ -146,6 +146,7 @@
 
             <div class="calendar-header-tools">
               <span class="calendar-summary" id="calendar-summary">0 scheduled tasks</span>
+              <button class="text-button mobile-section-break" type="button" data-open-game>Take a break</button>
               <label class="calendar-date-label">
                 <span class="live-region">Choose a date</span>
                 <input class="calendar-date-picker" id="calendar-date-picker" type="date" aria-label="Jump to date">
@@ -178,6 +179,7 @@
               <h1 id="focus-heading">Focus</h1>
               <p class="feature-description">Choose a length, then start when you are ready.</p>
             </div>
+            <button class="text-button mobile-section-break" type="button" data-open-game>Take a break</button>
           </header>
 
           <section class="focus-workspace" aria-label="Focus timer">
@@ -238,6 +240,7 @@
               <button class="review-period-option is-selected" type="button" data-review-days="7" aria-pressed="true">7 days</button>
               <button class="review-period-option" type="button" data-review-days="30" aria-pressed="false">30 days</button>
             </div>
+            <button class="text-button mobile-section-break" type="button" data-open-game>Take a break</button>
           </header>
 
           <div class="review-summary" aria-label="Activity totals">
@@ -306,6 +309,7 @@
               </section>
 
               <section class="game-phase game-live" id="signal-run-live" aria-label="Signal Run round in progress" hidden>
+                <p class="game-countdown" id="signal-run-countdown" role="status" hidden></p>
                 <div class="game-hud" aria-label="Round status">
                   <div class="game-hud-item">
                     <span class="game-hud-label">Time</span>
@@ -478,9 +482,31 @@
           <p class="form-hint">Leave all three empty to keep this task in the Inbox.</p>
           <p class="form-hint schedule-proposal" id="task-duration-note" hidden></p>
         </fieldset>
+        <fieldset class="repeat-fieldset" id="task-repeat-fieldset">
+          <legend>Repeating</legend>
+          <div class="form-field">
+            <label for="task-repeat-pattern">Repeat pattern</label>
+            <select id="task-repeat-pattern" aria-describedby="task-repeat-note">
+              <option value="none">Does not repeat</option>
+              <option value="daily">Every day</option>
+              <option value="weekly">Every week</option>
+              <option value="interval">Custom interval</option>
+            </select>
+          </div>
+          <div class="repeat-interval-controls" id="task-repeat-interval-controls" hidden>
+            <label for="task-repeat-interval">Repeat every</label>
+            <input id="task-repeat-interval" type="number" min="1" max="365" step="1" value="2" inputmode="numeric">
+            <select id="task-repeat-unit" aria-label="Custom repeat interval unit">
+              <option value="day">days</option>
+              <option value="week">weeks</option>
+            </select>
+          </div>
+        </fieldset>
+        <p class="form-hint repeat-note" id="task-repeat-note" hidden></p>
         <p class="form-error" id="task-form-error" role="alert"></p>
         <div class="dialog-actions">
           <button class="text-button danger-button" type="button" id="delete-task" hidden>Delete</button>
+          <button class="text-button danger-button" type="button" id="delete-task-series" hidden>Delete whole series</button>
           <button class="text-button" type="button" id="archive-task" hidden>Archive</button>
           <button class="text-button" type="button" id="reopen-task" hidden>Reopen</button>
           <span class="dialog-action-spacer"></span>

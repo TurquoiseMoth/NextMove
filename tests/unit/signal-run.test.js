@@ -37,7 +37,7 @@ function playHit(round, now, random = fixedRandom(0.5)) {
 
 test("difficulty shortens target time but never below the touch floor", () => {
   assert.equal(targetDurationMs(0), SIGNAL_RUN_START_TARGET_MS);
-  assert.equal(targetDurationMs(5), SIGNAL_RUN_START_TARGET_MS - 150);
+  assert.equal(targetDurationMs(5), SIGNAL_RUN_START_TARGET_MS - 100);
   assert.equal(targetDurationMs(100), SIGNAL_RUN_MIN_TARGET_MS);
   assert.equal(targetDurationMs(-4), SIGNAL_RUN_START_TARGET_MS);
   assert.equal(targetDurationMs("x"), SIGNAL_RUN_START_TARGET_MS);

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "nextmove-v2";
+const CACHE_VERSION = "nextmove-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,13 +12,16 @@ const APP_SHELL = [
   "./src/data/focus-repository.js",
   "./src/data/settings-repository.js",
   "./src/data/backup-repository.js",
+  "./src/data/game-repository.js",
   "./src/domain/task.js",
   "./src/domain/schedule.js",
   "./src/domain/focus-session.js",
   "./src/domain/review.js",
+  "./src/domain/signal-run.js",
   "./src/features/calendar/calendar-view.js",
   "./src/features/focus/focus-controller.js",
   "./src/features/review/review-view.js",
+  "./src/features/signal-run/signal-run-controller.js",
   "./src/services/backup-service.js",
   "./src/services/preferences-service.js",
   "./src/services/audio-service.js",

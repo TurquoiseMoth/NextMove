@@ -54,7 +54,13 @@ export function comboMultiplier(combo) {
 
 export function comboGlyphStage(combo) {
   const safeCombo = nonNegativeInteger(combo) ? combo : 0;
-  return Math.min(Math.max(0, safeCombo - 1), 6);
+  if (safeCombo <= 1) return 0;
+  if (safeCombo === 2) return 1;
+  if (safeCombo === 3) return 2;
+  if (safeCombo === 4) return 3;
+  if (safeCombo === 5) return 4;
+  if (safeCombo === 6) return 5;
+  return 6;
 }
 
 export function pointsForCombo(combo) {

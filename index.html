@@ -44,7 +44,7 @@
           </button>
 
           <div class="nav-divider" aria-hidden="true"></div>
-          <button class="nav-item nav-break" type="button" data-tab="game" title="Take a break — Glyph Shift">
+          <button class="nav-item nav-break" type="button" data-tab="game" title="Take a break — Pulse Grid">
             <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="5" height="5" rx="1"/><rect x="15" y="4" width="5" height="5" rx="1"/><rect x="4" y="15" width="5" height="5" rx="1"/><rect x="15" y="15" width="5" height="5" rx="1"/><circle cx="12" cy="12" r="1.4"/></svg>
             <span>Take a break</span>
           </button>
@@ -115,7 +115,7 @@
 
               <section class="break-card" aria-labelledby="break-card-heading">
                 <p class="eyebrow">Take a break</p>
-                <h2 id="break-card-heading">Glyph Shift</h2>
+                <h2 id="break-card-heading">Pulse Grid</h2>
                 <p class="break-card-copy">A 45-second tapping game. Tap the lit tile and keep the signal alive.</p>
                 <div class="break-card-meta">
                   <span>Best <strong id="today-game-best">—</strong></span>
@@ -279,7 +279,7 @@
           <header class="feature-header game-header">
             <div>
               <p class="eyebrow">Take a break</p>
-              <h1 id="signal-run-heading">Glyph Shift</h1>
+              <h1 id="signal-run-heading">Pulse Grid</h1>
               <p class="feature-description">Tap the lit tile before the signal moves. Forty-five seconds, no pressure.</p>
             </div>
             <button class="text-button" id="signal-run-exit-top" type="button">Back to NextMove</button>
@@ -308,7 +308,7 @@
                 <p class="game-keyboard-hint">Keyboard: arrows move, Enter taps, number keys 1–9 jump, P pauses.</p>
               </section>
 
-              <section class="game-phase game-live" id="signal-run-live" aria-label="Glyph Shift round in progress" hidden>
+              <section class="game-phase game-live" id="signal-run-live" aria-label="Pulse Grid round in progress" hidden>
                 <p class="game-countdown" id="signal-run-countdown" role="status" hidden></p>
                 <div class="game-hud" aria-label="Round status">
                   <div class="game-hud-item">
@@ -387,7 +387,7 @@
               </section>
             </div>
 
-            <aside class="game-side" aria-label="Glyph Shift information">
+            <aside class="game-side" aria-label="Pulse Grid information">
               <section class="game-side-card" aria-labelledby="game-how-title">
                 <h2 id="game-how-title">How it works</h2>
                 <ol class="game-how-list">
@@ -490,7 +490,21 @@
               <option value="none">Does not repeat</option>
               <option value="daily">Every day</option>
               <option value="weekly">Every week</option>
+              <option value="custom">Custom schedule</option>
             </select>
+          </div>
+          <div class="custom-repeat-controls" id="custom-repeat-controls" hidden>
+            <div class="form-field">
+              <label for="custom-repeat-interval">Repeat every</label>
+              <input id="custom-repeat-interval" type="number" min="1" max="365" step="1" value="2" inputmode="numeric">
+            </div>
+            <div class="form-field">
+              <label for="custom-repeat-unit">Frequency</label>
+              <select id="custom-repeat-unit">
+                <option value="day">days</option>
+                <option value="week">weeks</option>
+              </select>
+            </div>
           </div>
           <p class="form-hint" id="task-repeat-note">The next task is created only after you complete this one.</p>
         </fieldset>
@@ -527,6 +541,19 @@
             <button type="button" class="theme-option" data-theme-value="light">Light</button>
             <button type="button" class="theme-option" data-theme-value="dark">Dark</button>
             <button type="button" class="theme-option" data-theme-value="system">System</button>
+          </div>
+          <p class="settings-label">Accent color</p>
+          <div class="accent-segmented" role="group" aria-label="Accent color" id="accent-segmented">
+            <button type="button" class="accent-option is-active" data-accent-value="#5DD1CF" aria-label="Aqua accent" aria-pressed="true" style="--option-accent:#5DD1CF"></button>
+            <button type="button" class="accent-option" data-accent-value="#7C9EFF" aria-label="Blue accent" aria-pressed="false" style="--option-accent:#7C9EFF"></button>
+            <button type="button" class="accent-option" data-accent-value="#F0A35A" aria-label="Amber accent" aria-pressed="false" style="--option-accent:#F0A35A"></button>
+            <button type="button" class="accent-option" data-accent-value="#C084FC" aria-label="Violet accent" aria-pressed="false" style="--option-accent:#C084FC"></button>
+          </div>
+          <p class="settings-label">App icon</p>
+          <div class="icon-segmented" role="group" aria-label="App icon" id="icon-segmented">
+            <button type="button" class="icon-option is-active" data-icon-value="default" aria-label="Default NextMove icon" aria-pressed="true"><img src="assets/icons/icon.svg" alt="" width="32" height="32"></button>
+            <button type="button" class="icon-option" data-icon-value="orbit" aria-label="Orbit NextMove icon" aria-pressed="false"><img src="assets/icons/icon-orbit.svg" alt="" width="32" height="32"></button>
+            <button type="button" class="icon-option" data-icon-value="chevron" aria-label="Chevron NextMove icon" aria-pressed="false"><img src="assets/icons/icon-chevron.svg" alt="" width="32" height="32"></button>
           </div>
         </section>
 

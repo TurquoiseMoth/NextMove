@@ -144,7 +144,7 @@ function setTab(tabName) {
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
-  const viewName = tabName === "game" ? "Glyph Shift" : tabName.charAt(0).toUpperCase() + tabName.slice(1);
+  const viewName = tabName === "game" ? "Pulse Grid" : tabName.charAt(0).toUpperCase() + tabName.slice(1);
   document.title = `${viewName} — NextMove`;
   announce(`${viewName} view opened`);
   if (tabName === "calendar") {

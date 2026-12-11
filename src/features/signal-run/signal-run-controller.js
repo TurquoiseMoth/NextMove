@@ -38,11 +38,11 @@ function createComboGlyph(combo) {
 
   const shapes = [
     ["line", { x1: 4, y1: 12, x2: 20, y2: 12 }],
-    ["polyline", { points: "5 9 12 15 19 9" }],
+    ["polyline", { points: "5 8 12 15 19 8" }],
     ["polygon", { points: "12 3 21 20 3 20" }],
     ["rect", { x: 5, y: 5, width: 14, height: 14 }],
     ["polygon", { points: "12 3 21 10 18 21 6 21 3 10" }],
-    ["polygon", { points: "12 3 20 7 20 17 12 21 4 17 4 7" }],
+    ["polygon", { points: "12 3 21 7.5 21 16.5 12 21 3 16.5 3 7.5" }],
     ["path", { d: "M3 8h6M1 12h8M3 16h6m3-10 8 6-8 6" }],
   ];
   const shapeIndex = comboGlyphStage(combo);

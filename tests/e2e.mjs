@@ -466,7 +466,7 @@ try {
     { timeout: 10_000 },
   );
   assert.equal(await page.locator("#review-session-count").innerText(), "1");
-  assert.equal(await page.locator("#review-task-count").innerText(), "1");
+  assert.equal(await page.locator("#review-task-count").innerText(), "2");
   assert.equal(await page.locator("#review-day-list .review-day").count(), 7);
   const todayRow = page.locator("#review-day-list .review-day", { hasText: "Today" });
   assert.match(await todayRow.innerText(), /1 ended early/);

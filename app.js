@@ -10,6 +10,7 @@ import { getFocusSessions } from "./src/data/focus-repository.js";
 import { replaceAllData } from "./src/data/backup-repository.js";
 import { createTaskId, validateTaskInput } from "./src/domain/task.js";
 import {
+  createCustomRecurringTask,
   createNextRecurringTaskOccurrence,
   createRecurringTask,
 } from "./src/domain/task-recurrence.js";
@@ -640,6 +641,9 @@ const endInput = document.querySelector("#task-end");
 const repeatPatternSelect = document.querySelector("#task-repeat-pattern");
 const repeatFieldset = document.querySelector(".repeat-fieldset");
 const repeatNote = document.querySelector("#task-repeat-note");
+const customRepeatControls = document.querySelector("#custom-repeat-controls");
+const customRepeatInterval = document.querySelector("#custom-repeat-interval");
+const customRepeatUnit = document.querySelector("#custom-repeat-unit");
 const formError = document.querySelector("#task-form-error");
 const durationNote = document.querySelector("#task-duration-note");
 const deleteButton = document.querySelector("#delete-task");
@@ -675,6 +679,7 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
     new Option("Does not repeat", "none"),
     new Option("Every day", "daily"),
     new Option("Every week", "weekly"),
+    new Option("Custom schedule", "custom"),
   );
   let repeatPattern = "none";
   if (task?.recurrence) {
@@ -682,13 +687,16 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
       repeatPattern = task.recurrence.unit === "day" ? "daily" : "weekly";
     } else {
       const unit = task.recurrence.unit === "day" ? "days" : "weeks";
-      repeatPattern = "existing";
-      repeatPatternSelect.add(
-        new Option(`Keep existing schedule (every ${task.recurrence.interval} ${unit})`, "existing"),
-      );
+      repeatPattern = "custom";
+      customRepeatInterval.value = String(task.recurrence.interval);
+      customRepeatUnit.value = task.recurrence.unit;
     }
   }
   repeatPatternSelect.value = repeatPattern;
+  customRepeatControls.hidden = repeatPattern !== "custom";
+  repeatPatternSelect.addEventListener("change", () => {
+    customRepeatControls.hidden = repeatPatternSelect.value !== "custom";
+  }, { once: true });
   const hasFollowingOpenOccurrence =
     task?.recurrence &&
     tasks.some(

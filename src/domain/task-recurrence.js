@@ -37,6 +37,19 @@ export function createRecurringTask(task, unit, makeId = createTaskId) {
   return { ...task, recurrence };
 }
 
+export function createCustomRecurringTask(task, interval, unit, makeId = createTaskId) {
+  if (!task?.schedule || (unit !== "day" && unit !== "week")) {
+    throw new Error("A custom repeating task needs a schedule and a valid unit.");
+  }
+  if (!Number.isInteger(interval) || interval < 1 || interval > 365) {
+    throw new Error("A custom repeat interval must be between 1 and 365.");
+  }
+  const recurrence = isValidTaskRecurrence(task.recurrence)
+    ? { ...task.recurrence, interval, unit }
+    : { seriesId: makeId(), interval, unit, index: 0, nextIndex: 1 };
+  return { ...task, recurrence };
+}
+
 export function createNextRecurringTaskOccurrence(
   seriesTasks,
   completedTask,

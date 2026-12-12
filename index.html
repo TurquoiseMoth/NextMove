@@ -116,7 +116,7 @@
               <section class="break-card" aria-labelledby="break-card-heading">
                 <p class="eyebrow">Take a break</p>
                 <h2 id="break-card-heading">Pulse Grid</h2>
-                <p class="break-card-copy">A 45-second tapping game. Tap the lit tile and keep the signal alive.</p>
+                <p class="break-card-copy">A 45-second tapping game. Follow the glowing tile and build your combo.</p>
                 <div class="break-card-meta">
                   <span>Best <strong id="today-game-best">—</strong></span>
                   <button class="text-button" type="button" data-open-game>Play</button>
@@ -222,8 +222,8 @@
                 <span>Play a sound when the timer ends</span>
               </label>
               <p class="focus-hint">
-                The timer recovers from its stored deadline after a reload. NextMove cannot promise a
-                sound while the app is closed or the device is asleep.
+                Completion sound is on by default and starts after you begin a session. The timer
+                recovers after reload; browsers cannot play sound while the app is closed or asleep.
               </p>
             </div>
           </section>
@@ -280,7 +280,7 @@
             <div>
               <p class="eyebrow">Take a break</p>
               <h1 id="signal-run-heading">Pulse Grid</h1>
-              <p class="feature-description">Tap the lit tile before the signal moves. Forty-five seconds, no pressure.</p>
+              <p class="feature-description">Tap the glowing tile before it moves. Forty-five seconds, no pressure.</p>
             </div>
             <button class="text-button" id="signal-run-exit-top" type="button">Back to NextMove</button>
           </header>
@@ -289,10 +289,10 @@
             <div class="game-main">
               <section class="game-phase game-ready" id="signal-run-ready" aria-labelledby="game-ready-title">
                 <p class="game-kicker">45-second round</p>
-                <h2 id="game-ready-title">One lit tile. Tap it fast.</h2>
+                <h2 id="game-ready-title">One glowing tile. Tap it fast.</h2>
                 <p class="game-ready-copy">
-                  Every hit grows your combo multiplier (up to ×5) and changes the center glyph.
-                  A wrong tap or missed signal resets the combo, never your score.
+                  Every hit grows your combo multiplier (up to ×5) and transforms the center icon.
+                  A wrong tap or missed tile resets the combo, never your score.
                 </p>
                 <div class="game-ready-records">
                   <div class="game-record-item">
@@ -327,7 +327,7 @@
                   <div class="game-time-track" aria-hidden="true"><span id="signal-run-time-fill"></span></div>
                 </div>
 
-                <div class="signal-grid" id="signal-run-grid" role="group" aria-label="Signal tiles. Use arrow keys to move and Enter to tap.">
+                <div class="signal-grid" id="signal-run-grid" role="group" aria-label="Pulse Grid tiles. Use arrow keys to move and Enter to tap.">
                   <button class="signal-tile" type="button" data-tile-index="0" aria-label="Row 1, column 1: empty" tabindex="0"></button>
                   <button class="signal-tile" type="button" data-tile-index="1" aria-label="Row 1, column 2: empty" tabindex="-1"></button>
                   <button class="signal-tile" type="button" data-tile-index="2" aria-label="Row 1, column 3: empty" tabindex="-1"></button>
@@ -391,9 +391,9 @@
               <section class="game-side-card" aria-labelledby="game-how-title">
                 <h2 id="game-how-title">How it works</h2>
                 <ol class="game-how-list">
-                  <li>Tap the lit tile before the signal moves.</li>
-                  <li>Consecutive hits build a multiplier of up to ×5 and change the center glyph.</li>
-                  <li>A wrong tap or missed signal breaks the combo, not your score.</li>
+                  <li>Tap the glowing tile before it moves.</li>
+                  <li>Consecutive hits build a multiplier of up to ×5 and transform the center icon.</li>
+                  <li>A wrong tap or missed tile breaks the combo, not your score.</li>
                   <li>Pause or exit at any time. Paused time never counts.</li>
                 </ol>
               </section>
@@ -506,7 +506,7 @@
               </select>
             </div>
           </div>
-          <p class="form-hint" id="task-repeat-note">The next task is created only after you complete this one.</p>
+          <p class="form-hint" id="task-repeat-note">Choose a repeat schedule. The next task is created only after you complete this one.</p>
         </fieldset>
         <p class="form-error" id="task-form-error" role="alert"></p>
         <div class="dialog-actions">
@@ -544,10 +544,10 @@
           </div>
           <p class="settings-label">Accent color</p>
           <div class="accent-segmented" role="group" aria-label="Accent color" id="accent-segmented">
-            <button type="button" class="accent-option is-active" data-accent-value="#5DD1CF" aria-label="Aqua accent" aria-pressed="true" style="--option-accent:#5DD1CF"></button>
-            <button type="button" class="accent-option" data-accent-value="#7C9EFF" aria-label="Blue accent" aria-pressed="false" style="--option-accent:#7C9EFF"></button>
-            <button type="button" class="accent-option" data-accent-value="#F0A35A" aria-label="Amber accent" aria-pressed="false" style="--option-accent:#F0A35A"></button>
-            <button type="button" class="accent-option" data-accent-value="#C084FC" aria-label="Violet accent" aria-pressed="false" style="--option-accent:#C084FC"></button>
+            <button type="button" class="accent-option is-active" data-accent-value="#5DD1CF" aria-label="Aqua accent" aria-pressed="true"></button>
+            <button type="button" class="accent-option" data-accent-value="#7C9EFF" aria-label="Blue accent" aria-pressed="false"></button>
+            <button type="button" class="accent-option" data-accent-value="#F0A35A" aria-label="Amber accent" aria-pressed="false"></button>
+            <button type="button" class="accent-option" data-accent-value="#C084FC" aria-label="Violet accent" aria-pressed="false"></button>
           </div>
           <p class="settings-label">App icon</p>
           <div class="icon-segmented" role="group" aria-label="App icon" id="icon-segmented">
@@ -555,12 +555,13 @@
             <button type="button" class="icon-option" data-icon-value="orbit" aria-label="Orbit NextMove icon" aria-pressed="false"><img src="assets/icons/icon-orbit.svg" alt="" width="32" height="32"></button>
             <button type="button" class="icon-option" data-icon-value="chevron" aria-label="Chevron NextMove icon" aria-pressed="false"><img src="assets/icons/icon-chevron.svg" alt="" width="32" height="32"></button>
           </div>
+          <p class="settings-note">Your accent is used throughout the app. The icon choice updates the browser tab and in-app navigation.</p>
         </section>
 
         <section class="settings-section" aria-labelledby="settings-sound-heading">
           <div class="settings-section-head">
             <h3 id="settings-sound-heading">Sound</h3>
-            <span class="settings-hint">Off by default</span>
+            <span class="settings-hint">On by default</span>
           </div>
           <label class="toggle-row">
             <input id="settings-sound" type="checkbox">

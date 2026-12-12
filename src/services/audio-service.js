@@ -48,7 +48,11 @@ export function playTone({ frequency = 440, duration = 0.1, volume = 0.06, type 
 }
 
 export function playCompletionSound() {
-  return playTone({ frequency: 660, duration: 0.24, volume: 0.1 });
+  const played = playTone({ frequency: 660, duration: 0.2, volume: 0.13, type: "triangle" });
+  window.setTimeout(() => {
+    playTone({ frequency: 880, duration: 0.3, volume: 0.12, type: "sine" });
+  }, 140);
+  return played;
 }
 
 export function playSignalRunHit(multiplier = 1) {

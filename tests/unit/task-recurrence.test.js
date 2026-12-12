@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  createCustomRecurringTask,
   createNextRecurringTaskOccurrence,
   createRecurringTask,
 } from "../../src/domain/task-recurrence.js";
@@ -36,6 +37,38 @@ test("repeating tasks require a schedule and keep a stable series identity", () 
   assert.equal(createRecurringTask(first, "week").recurrence.seriesId, "series-1");
   assert.throws(() => createRecurringTask({ ...task, schedule: null }, "day"), /scheduled date/);
   assert.throws(() => createRecurringTask(task, "month"), /daily or weekly/);
+});
+
+test("custom repeats preserve series identity and validate interval", () => {
+  const task = scheduledTask();
+  const first = createCustomRecurringTask(task, 3, "week", () => "series-custom");
+  assert.deepEqual(first.recurrence, {
+    seriesId: "series-custom",
+    interval: 3,
+    unit: "week",
+    index: 0,
+    nextIndex: 1,
+  });
+  const updated = createCustomRecurringTask(first, 2, "day");
+  assert.equal(updated.recurrence.seriesId, "series-custom");
+  assert.equal(updated.recurrence.interval, 2);
+  assert.throws(() => createCustomRecurringTask(task, 0, "day"), /1 and 365/);
+  assert.throws(() => createCustomRecurringTask(task, 2, "month"), /valid unit/);
+});
+
+test("custom interval is applied when creating the next occurrence", () => {
+  const task = createCustomRecurringTask(scheduledTask(), 3, "week", () => "series-custom");
+  const completed = {
+    ...task,
+    status: "completed",
+    completedAt: task.updatedAt,
+    updatedAt: task.updatedAt,
+  };
+  const now = new Date(2026, 0, 1, 9, 5).getTime();
+  const next = createNextRecurringTaskOccurrence([task], completed, now, () => "task-next");
+  assert.equal(next.schedule.startAt, new Date(2026, 0, 22, 9).getTime());
+  assert.equal(next.recurrence.interval, 3);
+  assert.equal(next.recurrence.unit, "week");
 });
 
 test("completion creates one daily occurrence at the same local time", () => {

@@ -2,7 +2,7 @@ import { getSetting, setSetting } from "../data/settings-repository.js";
 
 const SOUND_KEY = "focusSoundEnabled";
 const listeners = new Set();
-let soundEnabled = false;
+let soundEnabled = true;
 let loaded = false;
 
 function notify() {
@@ -18,7 +18,7 @@ function notify() {
 export async function loadSoundPreference() {
   if (loaded) return soundEnabled;
   const stored = await getSetting(SOUND_KEY);
-  soundEnabled = stored === true;
+  soundEnabled = stored === undefined ? true : stored === true;
   loaded = true;
   notify();
   return soundEnabled;

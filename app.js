@@ -65,6 +65,8 @@ let undoTimer = null;
 const completionLocks = new Set();
 let lastRenderedMinute = null;
 let currentThemePreference = "system";
+let currentAccent = "#5DD1CF";
+let currentIcon = "default";
 let pendingImport = null;
 let importReturnFocus = null;
 let serviceWorkerRegistration = null;
@@ -137,6 +139,11 @@ function setTab(tabName) {
     const active = panel.dataset.panel === tabName;
     panel.hidden = !active;
     panel.classList.toggle("is-active", active);
+    if (active) {
+      panel.classList.remove("tab-panel-enter");
+      void panel.offsetWidth;
+      panel.classList.add("tab-panel-enter");
+    }
   });
   document.body.classList.toggle("is-game-open", tabName === "game");
   tabButtons.forEach((button) => {
@@ -148,6 +155,15 @@ function setTab(tabName) {
   const viewName = tabName === "game" ? "Pulse Grid" : tabName.charAt(0).toUpperCase() + tabName.slice(1);
   document.title = `${viewName} — NextMove`;
   announce(`${viewName} view opened`);
+  const heading = [...panels].find((panel) => panel.dataset.panel === tabName)?.querySelector("h1");
+  if (heading) {
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+  window.scrollTo({
+    top: 0,
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+  });
   if (tabName === "calendar") {
     window.requestAnimationFrame(() => {
       scrollCalendarToInitialPosition({ tasks, displayedDate });
@@ -205,9 +221,7 @@ function applyTheme(preference) {
     safePreference === "system" ? (mediaQuery.matches ? "dark" : "light") : safePreference;
   document.documentElement.dataset.theme = resolved;
   updateThemeButtons(safePreference);
-  document
-    .querySelector('meta[name="theme-color"]')
-    .setAttribute("content", "#5DD1CF");
+  applyAccent(currentAccent);
 }
 
 async function initializeTheme() {
@@ -233,6 +247,78 @@ async function initializeTheme() {
     } catch {
       applyTheme(previous);
       showStorageError("The theme changed for this session, but the preference could not be saved.");
+    }
+  });
+}
+
+const ACCENTS = {
+  "#5DD1CF": "aqua",
+  "#7C9EFF": "blue",
+  "#F0A35A": "amber",
+  "#C084FC": "violet",
+};
+
+function applyAccent(value) {
+  const safeValue = Object.hasOwn(ACCENTS, value) ? value : "#5DD1CF";
+  currentAccent = safeValue;
+  document.documentElement.dataset.accent = ACCENTS[safeValue];
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", safeValue);
+  document.querySelectorAll(".accent-option").forEach((button) => {
+    const active = button.dataset.accentValue === safeValue;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function applyAppIcon(value) {
+  currentIcon = ["default", "orbit", "chevron"].includes(value) ? value : "default";
+  const iconPath = currentIcon === "default"
+    ? "assets/icons/icon.svg"
+    : `assets/icons/icon-${currentIcon}.svg`;
+  document.querySelectorAll(".brand-icon").forEach((image) => {
+    image.src = iconPath;
+  });
+  document.querySelectorAll('link[rel="icon"]').forEach((link) => {
+    link.href = iconPath;
+    link.type = "image/svg+xml";
+    link.removeAttribute("sizes");
+  });
+  document.querySelectorAll(".icon-option").forEach((button) => {
+    const active = button.dataset.iconValue === currentIcon;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
+async function initializeAppearanceChoices() {
+  const [accent, icon] = await Promise.all([
+    getSetting("accentColor"),
+    getSetting("appIcon"),
+  ]);
+  applyAccent(accent);
+  applyAppIcon(icon);
+  document.querySelector("#accent-segmented").addEventListener("click", async (event) => {
+    const button = event.target.closest(".accent-option");
+    if (!button) return;
+    const previous = currentAccent;
+    applyAccent(button.dataset.accentValue);
+    try {
+      await setSetting("accentColor", currentAccent);
+    } catch (error) {
+      applyAccent(previous);
+      showStorageError(error.message || "The accent color could not be saved.");
+    }
+  });
+  document.querySelector("#icon-segmented").addEventListener("click", async (event) => {
+    const button = event.target.closest(".icon-option");
+    if (!button) return;
+    const previous = currentIcon;
+    applyAppIcon(button.dataset.iconValue);
+    try {
+      await setSetting("appIcon", currentIcon);
+    } catch (error) {
+      applyAppIcon(previous);
+      showStorageError(error.message || "The app icon could not be saved.");
     }
   });
 }
@@ -651,6 +737,26 @@ const archiveButton = document.querySelector("#archive-task");
 const reopenButton = document.querySelector("#reopen-task");
 const taskKicker = document.querySelector("#task-dialog-kicker");
 
+function updateRepeatHint() {
+  customRepeatControls.hidden = repeatPatternSelect.value !== "custom";
+  if (repeatFieldset.disabled) return;
+  if (repeatPatternSelect.value === "custom") {
+    const interval = Number(customRepeatInterval.value);
+    const unit = customRepeatUnit.value === "week" ? "weeks" : "days";
+    repeatNote.textContent =
+      `The next task is created after completion, every ${interval} ${unit}.`;
+  } else {
+    repeatNote.textContent =
+      "The next task is created only after you complete this one.";
+  }
+}
+
+repeatPatternSelect.addEventListener("change", () => {
+  updateRepeatHint();
+});
+customRepeatInterval.addEventListener("input", updateRepeatHint);
+customRepeatUnit.addEventListener("change", updateRepeatHint);
+
 function openTaskDialog(task = null, control = document.querySelector("#capture-button"), prefill = null) {
   signalRunController?.pauseForOverlay();
   openingControl = control;
@@ -681,12 +787,13 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
     new Option("Every week", "weekly"),
     new Option("Custom schedule", "custom"),
   );
+  customRepeatInterval.value = "2";
+  customRepeatUnit.value = "day";
   let repeatPattern = "none";
   if (task?.recurrence) {
     if (task.recurrence.interval === 1) {
       repeatPattern = task.recurrence.unit === "day" ? "daily" : "weekly";
     } else {
-      const unit = task.recurrence.unit === "day" ? "days" : "weeks";
       repeatPattern = "custom";
       customRepeatInterval.value = String(task.recurrence.interval);
       customRepeatUnit.value = task.recurrence.unit;
@@ -694,9 +801,6 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
   }
   repeatPatternSelect.value = repeatPattern;
   customRepeatControls.hidden = repeatPattern !== "custom";
-  repeatPatternSelect.addEventListener("change", () => {
-    customRepeatControls.hidden = repeatPatternSelect.value !== "custom";
-  }, { once: true });
   const hasFollowingOpenOccurrence =
     task?.recurrence &&
     tasks.some(
@@ -713,6 +817,7 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
       : hasFollowingOpenOccurrence
         ? "Edit the next open occurrence to change its repeat schedule."
         : "The next task is created only after you complete this one.";
+  updateRepeatHint();
 
   if (task?.schedule) {
     dateInput.value = formatLocalDateInput(task.schedule.startAt);
@@ -802,6 +907,15 @@ taskForm.addEventListener("submit", async (event) => {
 
   const { title, schedule } = validation.value;
   const repeatPattern = repeatPatternSelect.value;
+  const repeatInterval = Number(customRepeatInterval.value);
+  if (
+    repeatPattern === "custom" &&
+    (!Number.isInteger(repeatInterval) || repeatInterval < 1 || repeatInterval > 365)
+  ) {
+    formError.textContent = "Choose a repeat interval from 1 to 365.";
+    customRepeatInterval.focus();
+    return;
+  }
   if (repeatPattern !== "none" && !schedule) {
     formError.textContent = "Repeating tasks need a date and time.";
     repeatPatternSelect.focus();
@@ -840,7 +954,9 @@ taskForm.addEventListener("submit", async (event) => {
       task = taskWithoutRecurrence;
     } else if (repeatPattern === "daily" || repeatPattern === "weekly") {
       task = createRecurringTask(task, repeatPattern === "daily" ? "day" : "week");
-    } else if (repeatPattern !== "existing" || !existing?.recurrence) {
+    } else if (repeatPattern === "custom") {
+      task = createCustomRecurringTask(task, repeatInterval, customRepeatUnit.value);
+    } else {
       formError.textContent = "Choose a valid repeat schedule.";
       repeatPatternSelect.focus();
       return;
@@ -1045,7 +1161,7 @@ async function gatherBackupData() {
     focusSessions: storedSessions,
     settings: {
       theme: ["system", "light", "dark"].includes(theme) ? theme : currentThemePreference,
-      focusSoundEnabled: soundEnabled === true,
+      focusSoundEnabled: soundEnabled === undefined ? true : soundEnabled === true,
     },
   });
 }
@@ -1323,9 +1439,12 @@ async function refreshTasksFromStorage() {
 async function initialize() {
   try {
     await initializeTheme();
+    await initializeAppearanceChoices();
   } catch (error) {
     applyTheme("system");
-    showStorageError(error.message || "The theme preference could not be loaded.");
+    applyAccent("#5DD1CF");
+    applyAppIcon("default");
+    showStorageError(error.message || "Appearance preferences could not be loaded.");
   }
 
   await initializeTasks();

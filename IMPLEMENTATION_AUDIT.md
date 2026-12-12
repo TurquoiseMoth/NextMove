@@ -235,7 +235,7 @@ behavior.
 
 ## User-requested follow-up
 
-- The single approved optional game is now presented as **Glyph Shift**. Its existing
+- The single approved optional game is now presented as **Pulse Grid**. Its existing
   `signal-run` module and IndexedDB keys remain internal for compatibility; the game remains
   independent of task, focus, calendar, and review statistics.
 - Today tasks can repeat daily or weekly. The next occurrence is created atomically with

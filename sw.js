@@ -1,4 +1,4 @@
-const CACHE_VERSION = "nextmove-v4";
+const CACHE_VERSION = "nextmove-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -27,6 +27,8 @@ const APP_SHELL = [
   "./src/services/preferences-service.js",
   "./src/services/audio-service.js",
   "./assets/icons/icon.svg",
+  "./assets/icons/icon-orbit.svg",
+  "./assets/icons/icon-chevron.svg",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
   "./assets/icons/icon-maskable-512.png",

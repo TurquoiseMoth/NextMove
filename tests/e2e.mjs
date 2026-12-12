@@ -510,7 +510,6 @@ try {
   );
 
   step("Settings and Focus sound preferences stay in sync");
-  await page.click("#settings-sound");
   await page.waitForFunction(
     () => document.querySelector("#settings-sound").checked === true,
     null,
@@ -530,7 +529,7 @@ try {
   await page.click("#close-settings-dialog");
   await page.waitForSelector("#settings-dialog", { state: "hidden" });
 
-  step("Glyph Shift accepts input, pauses safely, and restores a paused round");
+  step("Pulse Grid accepts input, pauses safely, and restores a paused round");
   await page.addInitScript(() => {
     const realNow = Date.now.bind(Date);
     window.__signalRunTestNow = null;

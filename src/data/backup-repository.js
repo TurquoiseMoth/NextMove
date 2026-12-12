@@ -44,7 +44,10 @@ export async function replaceAllData({ tasks, focusSessions, settings }) {
       const readSettings = settingsStore.getAll();
       readSettings.onsuccess = () => {
         const independentSettings = readSettings.result.filter((item) =>
-          typeof item.key === "string" && item.key.startsWith("signalRun"),
+          typeof item.key === "string" &&
+          (item.key.startsWith("signalRun") ||
+            item.key === "accentColor" ||
+            item.key === "appIcon"),
         );
         settingsStore.clear();
         settingsStore.put({ key: "theme", value: settings.theme });

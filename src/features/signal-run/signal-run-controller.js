@@ -42,7 +42,7 @@ function createComboGlyph(combo) {
     ["polygon", { points: "12 3 21 20 3 20" }],
     ["rect", { x: 5, y: 5, width: 14, height: 14 }],
     ["polygon", { points: "12 3 21 10 18 21 6 21 3 10" }],
-    ["polygon", { points: "12 3 21 7.5 21 16.5 12 21 3 16.5 3 7.5" }],
+    ["polygon", { points: "12 3 20 7 20 17 12 21 4 17 4 7" }],
     ["path", { d: "M3 8h6M1 12h8M3 16h6m3-10 8 6-8 6" }],
   ];
   const shapeIndex = comboGlyphStage(combo);
@@ -207,13 +207,13 @@ export function createSignalRunController({
     elements.finalHits.textContent = String(round.hits);
     elements.record.hidden = !result.isRecord;
     render();
-    announce(`Glyph Shift finished. Score ${round.score}${result.isRecord ? ". New personal best." : "."}`);
+    announce(`Pulse Grid finished. Score ${round.score}${result.isRecord ? ". New personal best." : "."}`);
 
     Promise.all([saveSignalRunStats(stats), clearSignalRunSession()])
       .then(() => {
         if (result.isRecord && soundEnabled) playSignalRunRecord();
       })
-      .catch((error) => reportError(error, "The Glyph Shift result could not be saved."));
+      .catch((error) => reportError(error, "The Pulse Grid result could not be saved."));
   }
 
   function tick() {
@@ -223,7 +223,7 @@ export function createSignalRunController({
       if (currentTime >= countdownEndsAt) {
         phase = "live";
         round = createRoundState({ now: currentTime, random });
-        announce("Glyph Shift started. Tap the lit tile.");
+        announce("Pulse Grid started. Tap the lit tile.");
       }
     } else if (phase === "live") {
       if (remainingRoundMs(round, currentTime) <= 0) {
@@ -261,7 +261,7 @@ export function createSignalRunController({
         phase = "ready";
         render();
       }
-      reportError(error, "The previous Glyph Shift session could not be cleared.");
+      reportError(error, "The previous Pulse Grid session could not be cleared.");
     } finally {
       pendingActions -= 1;
     }
@@ -291,9 +291,9 @@ export function createSignalRunController({
     pendingActions += 1;
     try {
       await saveSignalRunSession(pausedSnapshot);
-      announce(reason === "hidden" ? "Glyph Shift paused because the page is hidden." : "Glyph Shift paused.");
+      announce(reason === "hidden" ? "Pulse Grid paused because the page is hidden." : "Pulse Grid paused.");
     } catch (error) {
-      reportError(error, "The paused Glyph Shift session could not be saved.");
+      reportError(error, "The paused Pulse Grid session could not be saved.");
     } finally {
       pendingActions -= 1;
     }
@@ -324,9 +324,9 @@ export function createSignalRunController({
       render();
       if (audioReady) void audioReady;
       scheduleTick();
-      announce("Glyph Shift resumed.");
+      announce("Pulse Grid resumed.");
     } catch (error) {
-      reportError(error, "The paused Glyph Shift session could not be resumed.");
+      reportError(error, "The paused Pulse Grid session could not be resumed.");
     } finally {
       pendingActions -= 1;
     }
@@ -343,7 +343,7 @@ export function createSignalRunController({
       roundFinalized = false;
       render();
     } catch (error) {
-      reportError(error, "The paused Glyph Shift session could not be cleared.");
+      reportError(error, "The paused Pulse Grid session could not be cleared.");
     } finally {
       pendingActions -= 1;
     }
@@ -421,7 +421,7 @@ export function createSignalRunController({
     } catch (error) {
       soundEnabled = previous;
       elements.sound.checked = previous;
-      reportError(error, "The Glyph Shift sound preference could not be saved.");
+      reportError(error, "The Pulse Grid sound preference could not be saved.");
     }
   });
 
@@ -435,11 +435,11 @@ export function createSignalRunController({
         if (stored.pausedRound) {
           pausedSnapshot = stored.pausedRound;
           phase = "paused";
-          announce("A paused Glyph Shift round is ready to resume.");
+          announce("A paused Pulse Grid round is ready to resume.");
         }
       } catch (error) {
         stats = { bestScore: null, lastScore: null, lastPlayedAt: null, roundsPlayed: 0 };
-        reportError(error, "Glyph Shift records could not be loaded.");
+        reportError(error, "Pulse Grid records could not be loaded.");
       }
       initialized = true;
       render();

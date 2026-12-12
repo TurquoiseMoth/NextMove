@@ -30,7 +30,7 @@ export async function saveSignalRunStats(stats) {
 
 export async function saveSignalRunSession(snapshot) {
   if (!normalizePausedRound(snapshot)) {
-    throw new Error("The paused Glyph Shift session is invalid and was not saved.");
+    throw new Error("The paused Pulse Grid session is invalid and was not saved.");
   }
   await setSetting(GAME_SESSION_KEY, snapshot);
 }

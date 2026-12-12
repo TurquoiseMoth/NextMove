@@ -250,13 +250,16 @@ export function createFocusController({ announce, showStorageError, clearStorage
       if (saved) {
         sessions = [session, ...sessions.filter((item) => item.id !== session.id)];
         activeTimer = null;
+        const soundPlayed =
+          session.outcome !== "completed" ||
+          !isSoundEnabled() ||
+          playCompletionSound();
         notice =
           session.outcome === "completed"
-            ? `Session complete · ${monthMinutesLabel(session.actualSeconds)}`
+            ? `Session complete · ${monthMinutesLabel(session.actualSeconds)}${
+                soundPlayed ? "" : " · sound unavailable"
+              }`
             : `Session ended early · ${monthMinutesLabel(session.actualSeconds)}`;
-        if (session.outcome === "completed" && isSoundEnabled()) {
-          playCompletionSound();
-        }
         render();
         announce(notice);
         clearStorageError();

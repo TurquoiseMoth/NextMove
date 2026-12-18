@@ -1,8 +1,12 @@
 export const FOCUS_OUTCOMES = new Set(["completed", "ended-early"]);
 export const FOCUS_OUTCOME_COMPLETED = "completed";
 export const FOCUS_OUTCOME_ENDED_EARLY = "ended-early";
+export const FOCUS_MODES = new Set(["focus", "break"]);
+export const FOCUS_MODE_FOCUS = "focus";
+export const FOCUS_MODE_BREAK = "break";
 export const FOCUS_MIN_MINUTES = 1;
 export const FOCUS_MAX_MINUTES = 180;
+export const BREAK_MAX_MINUTES = 60;
 export const FOCUS_MIN_PLANNED_MS = FOCUS_MIN_MINUTES * 60 * 1000;
 export const FOCUS_MAX_PLANNED_MS = FOCUS_MAX_MINUTES * 60 * 1000;
 
@@ -17,6 +21,7 @@ const SESSION_FIELDS = new Set([
 ]);
 const TIMER_FIELDS = new Set([
   "sessionId",
+  "mode",
   "plannedMs",
   "state",
   "startedAtMs",
@@ -83,9 +88,14 @@ export function canonicalFocusSession(session) {
   };
 }
 
+export function getTimerMode(timer) {
+  return timer?.mode === FOCUS_MODE_BREAK ? FOCUS_MODE_BREAK : FOCUS_MODE_FOCUS;
+}
+
 export function isValidActiveFocusTimer(timer) {
   if (!timer || typeof timer !== "object" || Array.isArray(timer)) return false;
   if (Object.keys(timer).some((key) => !TIMER_FIELDS.has(key))) return false;
+  if (timer.mode !== undefined && !FOCUS_MODES.has(timer.mode)) return false;
   if (typeof timer.sessionId !== "string" || !ID_PATTERN.test(timer.sessionId)) return false;
   if (!isPlannedMs(timer.plannedMs)) return false;
   if (!isTimestamp(timer.startedAtMs)) return false;

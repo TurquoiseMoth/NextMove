@@ -117,6 +117,15 @@ function watchPage(page, label) {
 async function waitForApp(page) {
   await page.waitForSelector("#inbox-list .inbox-empty", { timeout: 15_000 });
   await page.waitForFunction(
+    () => document.querySelector("#onboarding-dialog")?.dataset.ready === "true",
+    null,
+    { timeout: 15_000 },
+  );
+  if (await page.locator("#onboarding-dialog").evaluate((dialog) => dialog.open)) {
+    await page.click("#onboarding-skip");
+    await page.waitForSelector("#onboarding-dialog", { state: "hidden" });
+  }
+  await page.waitForFunction(
     () => document.querySelector("#inbox-count")?.textContent === "0 open",
     null,
     { timeout: 15_000 },
@@ -139,11 +148,15 @@ async function openTask(page, title) {
 }
 
 async function captureInboxTask(page, title) {
-  await page.click("#capture-button");
-  await page.waitForSelector("#task-dialog[open]");
-  await page.fill("#task-title", title);
-  await page.click("#save-task");
-  await page.waitForSelector("#task-dialog", { state: "hidden" });
+  await page.fill("#inbox-quick-title", title);
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(
+    (expectedTitle) =>
+      [...document.querySelectorAll("#inbox-list .task-title")].some(
+        (element) => element.textContent === expectedTitle,
+      ),
+    title,
+  );
 }
 
 function localDateString(date) {
@@ -154,10 +167,48 @@ function localDateString(date) {
 }
 
 try {
+  step("Completes three-step onboarding and persists across reload");
+  {
+    const { context: onboardingContext, page: onboardingPage, issues: onboardingIssues } =
+      await newPage();
+    await onboardingPage.goto(origin, { waitUntil: "domcontentloaded" });
+    await onboardingPage.waitForSelector("#onboarding-dialog[open]");
+    assert.equal(await onboardingPage.locator("#onboarding-progress").innerText(), "Step 1 of 3");
+    await onboardingPage.click("#onboarding-next");
+    assert.equal(await onboardingPage.locator("#onboarding-progress").innerText(), "Step 2 of 3");
+    await onboardingPage.click("#onboarding-back");
+    assert.equal(await onboardingPage.locator("#onboarding-progress").innerText(), "Step 1 of 3");
+    await onboardingPage.click("#onboarding-next");
+    await onboardingPage.click("#onboarding-next");
+    assert.equal(await onboardingPage.locator("#onboarding-progress").innerText(), "Step 3 of 3");
+    assert.equal(await onboardingPage.locator("#onboarding-next").innerText(), "Start planning");
+    await onboardingPage.click("#onboarding-next");
+    await onboardingPage.waitForSelector("#onboarding-dialog", { state: "hidden" });
+    await onboardingPage.reload({ waitUntil: "domcontentloaded" });
+    await onboardingPage.waitForFunction(
+      () => document.querySelector("#onboarding-dialog")?.dataset.ready === "true",
+      null,
+      { timeout: 15_000 },
+    );
+    assert.equal(await onboardingPage.locator("#onboarding-dialog").evaluate((d) => d.open), false);
+    assert.deepEqual(onboardingIssues, []);
+    await onboardingContext.close();
+  }
+
   const { context, page, issues } = await newPage();
   step("Boots, renders the shell, and does not autofocus capture");
   await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#onboarding-dialog[open]");
+  assert.equal(await page.locator("#onboarding-progress").innerText(), "Step 1 of 3");
+  assert.equal(await page.locator('[data-onboarding-step="0"]').isVisible(), true);
+  await page.click("#onboarding-next");
+  assert.equal(await page.locator("#onboarding-progress").innerText(), "Step 2 of 3");
+  await page.click("#onboarding-skip");
   await waitForApp(page);
+  assert.equal(
+    await page.locator('[data-tab="game"], [data-open-game], #signal-run-panel').count(),
+    0,
+  );
   assert.equal(await page.evaluate(() => document.activeElement === document.body), true);
   assert.equal(await page.locator(".mobile-nav").evaluate((el) => getComputedStyle(el).display), "none");
   assert.equal(await page.locator(".desktop-nav").isVisible(), true);
@@ -166,6 +217,11 @@ try {
   await page.screenshot({ path: path.join(ARTIFACTS, "desktop-today-empty.png"), fullPage: true });
 
   step("Validates capture errors, keyboard shortcut, and Escape return focus");
+  await page.fill("#inbox-quick-title", "x".repeat(161));
+  await page.keyboard.press("Enter");
+  assert.match(await page.locator("#inbox-quick-error").innerText(), /160 characters/);
+  assert.equal(await page.locator("#inbox-list .inbox-item").count(), 0);
+  await page.locator("#today-heading").click();
   await page.keyboard.press("n");
   await page.waitForSelector("#task-dialog[open]");
   await page.click("#save-task");
@@ -213,10 +269,14 @@ try {
   assert.equal(await page.locator("#inbox-list .inbox-item", { hasText: "Buy paper" }).count(), 1);
 
   step("Creates a future scheduled task and moves it to the Dayline and Calendar");
+  await page.click("#capture-button");
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "inbox-quick-title");
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const tomorrowValue = localDateString(tomorrow);
-  await page.click("#capture-button");
+  await page.locator("#today-heading").click();
+  await page.keyboard.press("n");
+  await page.waitForSelector("#task-dialog[open]");
   await page.fill("#task-title", "Plan tomorrow");
   await page.fill("#task-date", tomorrowValue);
   await page.fill("#task-start", "09:00");
@@ -281,7 +341,9 @@ try {
   assert.match(await page.locator("#dayline-count").innerText(), /1 completed/);
 
   step("Daily repeats create the next task only on completion");
-  await page.click("#capture-button");
+  await page.locator("#today-heading").click();
+  await page.keyboard.press("n");
+  await page.waitForSelector("#task-dialog[open]");
   await page.fill("#task-title", "Daily reflection");
   await page.fill("#task-date", tomorrowValue);
   await page.fill("#task-start", "11:00");
@@ -367,11 +429,12 @@ try {
     1,
   );
 
-  step("Focus timer renders the ring at the intended size");
+  step("Focus timer renders the chronometer dial and ticks at the intended size");
   await page.locator('.nav-item[data-tab="focus"]').click();
   await page.waitForSelector("#focus-panel:not([hidden])");
   const clockBox = await page.locator("#focus-clock").boundingBox();
   assert.ok(clockBox.width >= 180 && clockBox.width <= 260, `clock width ${clockBox.width}`);
+  assert.equal(await page.locator("#focus-dial-ticks line").count(), 60);
   assert.equal(
     await page.locator("#focus-progress-value").evaluate((el) => getComputedStyle(el).fill),
     "none",
@@ -447,7 +510,7 @@ try {
   );
   assert.match(pausedTime, /^00:5[0-9]$/);
 
-  step("Natural completion records one finished session");
+  step("Natural completion records one finished session and offers a break");
   await page.fill("#custom-duration-input", "1");
   await page.click("#apply-custom-duration");
   await page.click("#focus-start");
@@ -457,6 +520,36 @@ try {
     { timeout: 75_000, polling: 500 },
   );
   assert.match(await page.locator("#focus-state").innerText(), /Session complete/);
+  assert.equal(await page.locator("#focus-take-break").isVisible(), true);
+
+  step("Break mode survives reload and does not add focus time to Review");
+  await page.click("#focus-take-break");
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#focus-clock")?.dataset.mode === "break" &&
+      document.querySelector("#focus-state")?.textContent === "Break in progress",
+    null,
+    { timeout: 10_000 },
+  );
+  assert.equal(await page.locator("#focus-finish").innerText(), "End break");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator('.nav-item[data-tab="focus"]').click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#focus-clock")?.dataset.mode === "break" &&
+      document.querySelector("#focus-state")?.textContent === "Break in progress",
+    null,
+    { timeout: 15_000 },
+  );
+  await page.click("#focus-finish");
+  await page.waitForFunction(
+    () => document.querySelector("#focus-state")?.textContent.startsWith("Break ended"),
+    null,
+    { timeout: 10_000 },
+  );
+  assert.equal(await page.locator("#focus-back-to-focus").isVisible(), true);
+  await page.click("#focus-back-to-focus");
+  assert.equal(await page.locator("#focus-clock").getAttribute("data-mode"), "focus");
 
   step("Review shows totals, day history, and completed task links");
   await page.locator('.nav-item[data-tab="review"]').click();
@@ -493,6 +586,15 @@ try {
     await page.locator('meta[name="theme-color"]').getAttribute("content"),
     "#5DD1CF",
   );
+  await page.locator('.accent-option[data-accent-value="#70B77E"]').click();
+  assert.equal(await page.locator("html").getAttribute("data-accent"), "green");
+  assert.equal(
+    await page.locator('meta[name="theme-color"]').getAttribute("content"),
+    "#70B77E",
+  );
+  await page.waitForFunction(
+    () => document.querySelector(".brand-icon")?.src.startsWith("data:image/svg+xml"),
+  );
   assert.equal(
     await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
     "rgb(21, 25, 22)",
@@ -506,10 +608,29 @@ try {
   );
   assert.equal(
     await page.locator('meta[name="theme-color"]').getAttribute("content"),
-    "#5DD1CF",
+    "#70B77E",
   );
+  const accents = [
+    ["#5DD1CF", "aqua"],
+    ["#7C9EFF", "blue"],
+    ["#F0A35A", "amber"],
+    ["#C084FC", "violet"],
+    ["#70B77E", "green"],
+    ["#E985A8", "rose"],
+    ["#EF8172", "coral"],
+    ["#6E9FB7", "slate"],
+  ];
+  for (const [hex, token] of accents) {
+    await page.locator(`.accent-option[data-accent-value="${hex}"]`).click();
+    assert.equal(await page.locator("html").getAttribute("data-accent"), token);
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), hex);
+  }
+  await page.locator('.accent-option[data-accent-value="#70B77E"]').click();
 
   step("Settings and Focus sound preferences stay in sync");
+  if (!(await page.locator("#settings-sound").isChecked())) {
+    await page.click("#settings-sound");
+  }
   await page.waitForFunction(
     () => document.querySelector("#settings-sound").checked === true,
     null,
@@ -526,164 +647,19 @@ try {
     null,
     { timeout: 10_000 },
   );
+  await page.evaluate(() => {
+    const installEvent = new Event("beforeinstallprompt", { cancelable: true });
+    installEvent.prompt = async () => {};
+    installEvent.userChoice = Promise.resolve({ outcome: "accepted" });
+    window.dispatchEvent(installEvent);
+  });
+  assert.equal(await page.locator("#install-app-button").isVisible(), true);
+  await page.click("#install-app-button");
+  await page.waitForFunction(
+    () => document.querySelector("#install-app-note")?.textContent.includes("being installed"),
+  );
   await page.click("#close-settings-dialog");
   await page.waitForSelector("#settings-dialog", { state: "hidden" });
-
-  step("Pulse Grid accepts input, pauses safely, and restores a paused round");
-  await page.addInitScript(() => {
-    const realNow = Date.now.bind(Date);
-    window.__signalRunTestNow = null;
-    Date.now = () => window.__signalRunTestNow ?? realNow();
-  });
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForFunction(
-    () => document.querySelector("#inbox-list")?.children.length > 0,
-    null,
-    { timeout: 15_000 },
-  );
-  await page.locator('.nav-item[data-tab="today"]').click();
-  await page.locator('[data-open-game]').first().click();
-  await page.waitForSelector("#signal-run-panel:not([hidden])");
-  assert.equal(await page.locator("#signal-run-grid .signal-tile").count(), 9);
-  assert.equal(await page.locator("#signal-run-sound").isChecked(), false);
-  await page.screenshot({ path: path.join(ARTIFACTS, "glyph-shift-ready.png"), fullPage: true });
-  await page.click("#signal-run-play");
-  await page.waitForFunction(
-    () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
-    null,
-    { timeout: 8_000 },
-  );
-  assert.equal(await page.locator("#signal-run-grid .signal-tile.is-target").count(), 1);
-  await page.locator("#signal-run-grid .signal-tile.is-target").click({ clickCount: 2 });
-  await page.waitForFunction(
-    () => document.querySelector("#signal-run-score")?.textContent === "10",
-    null,
-    { timeout: 2_000 },
-  );
-  await page.locator("#signal-run-grid .signal-tile:not(.is-target):not(:disabled)").first().click();
-  assert.equal(await page.locator("#signal-run-score").innerText(), "10");
-  assert.equal(await page.locator("#signal-run-combo-note").innerText(), "0 hits");
-  await page.locator("#signal-run-grid .signal-tile.is-target").focus();
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(
-    () => document.querySelector("#signal-run-score")?.textContent === "20",
-    null,
-    { timeout: 2_000 },
-  );
-  const glyphStages = [
-    ["30", "polyline"],
-    ["40", "polygon", "12 3 21 20 3 20"],
-    ["50", "rect"],
-    ["60", "polygon", "12 3 21 10 18 21 6 21 3 10"],
-    ["70", "polygon", "12 3 20 7 20 17 12 21 4 17 4 7"],
-    ["80", "path"],
-  ];
-  for (const [score, elementName, points] of glyphStages) {
-    await page.locator("#signal-run-grid .signal-tile.is-target").click();
-    await page.waitForFunction(
-      (expected) => document.querySelector("#signal-run-score")?.textContent === expected,
-      score,
-      { timeout: 2_000 },
-    );
-    const shape = page.locator("#signal-run-grid .signal-tile.is-target .signal-glyph > *");
-    assert.equal(await shape.evaluate((element) => element.tagName.toLowerCase()), elementName);
-    if (points) assert.equal(await shape.getAttribute("points"), points);
-  }
-  await page.locator("#signal-run-grid .signal-tile:not(.is-target):not(:disabled)").first().click();
-  assert.equal(await page.locator("#signal-run-combo-note").innerText(), "0 hits");
-  assert.equal(
-    await page.locator("#signal-run-grid .signal-tile.is-target .signal-glyph > *").evaluate(
-      (element) => element.tagName.toLowerCase(),
-    ),
-    "line",
-  );
-  await page.evaluate(() => {
-    Object.defineProperty(document, "hidden", { configurable: true, value: true });
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
-  await page.waitForSelector("#signal-run-paused:not([hidden])");
-  await page.waitForTimeout(100);
-  await page.evaluate(() => {
-    delete document.hidden;
-  });
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await page.locator('.nav-item[data-tab="game"]').click();
-  await page.waitForSelector("#signal-run-paused:not([hidden])");
-  const recoveredPausedTime = await page.locator("#signal-run-paused-time").innerText();
-  await page.waitForTimeout(250);
-  assert.equal(await page.locator("#signal-run-paused-time").innerText(), recoveredPausedTime);
-  await page.click("#signal-run-resume");
-  await page.waitForSelector("#signal-run-live:not([hidden])");
-  await page.locator('.nav-item[data-tab="calendar"]').click();
-  await page.waitForSelector("#calendar-panel:not([hidden])");
-  await page.waitForTimeout(100);
-  await page.locator('.nav-item[data-tab="game"]').click();
-  await page.waitForSelector("#signal-run-paused:not([hidden])");
-  await page.click("#signal-run-resume");
-  await page.waitForSelector("#signal-run-live:not([hidden])");
-  await page.keyboard.press("p");
-  await page.waitForSelector("#signal-run-paused:not([hidden])");
-  await page.click("#signal-run-restart");
-  await page.waitForSelector("#signal-run-ready:not([hidden])");
-
-  step("Glyph Shift records completed rounds exactly once and persists personal best");
-  await page.click("#signal-run-play");
-  await page.waitForFunction(
-    () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
-    null,
-    { timeout: 8_000 },
-  );
-  await page.evaluate(() => {
-    window.__signalRunStart = Date.now();
-    window.__signalRunTestNow = window.__signalRunStart;
-  });
-  await page.locator("#signal-run-grid .signal-tile.is-target").click();
-  await page.evaluate(() => {
-    window.__signalRunTestNow = window.__signalRunStart + 46_000;
-  });
-  await page.waitForSelector("#signal-run-result:not([hidden])");
-  await page.evaluate(() => {
-    window.__signalRunTestNow = null;
-    delete window.__signalRunStart;
-  });
-  assert.equal(await page.locator("#signal-run-final-score").innerText(), "10");
-  assert.equal(await page.locator("#signal-run-record").isVisible(), true);
-  await page.waitForFunction(
-    () => document.querySelector("#signal-run-side-rounds")?.textContent === "1",
-    null,
-    { timeout: 5_000 },
-  );
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await page.locator('.nav-item[data-tab="game"]').click();
-  await page.waitForSelector("#signal-run-ready:not([hidden])");
-  assert.equal(await page.locator("#game-ready-best").innerText(), "10");
-  assert.equal(await page.locator("#game-ready-last").innerText(), "10");
-
-  await page.click("#signal-run-play");
-  await page.waitForFunction(
-    () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
-    null,
-    { timeout: 8_000 },
-  );
-  await page.evaluate(() => {
-    window.__signalRunStart = Date.now();
-    window.__signalRunTestNow = window.__signalRunStart + 46_000;
-  });
-  await page.waitForSelector("#signal-run-result:not([hidden])");
-  await page.evaluate(() => {
-    window.__signalRunTestNow = null;
-    delete window.__signalRunStart;
-  });
-  assert.equal(await page.locator("#signal-run-final-score").innerText(), "0");
-  await page.waitForFunction(
-    () => document.querySelector("#signal-run-side-rounds")?.textContent === "2",
-    null,
-    { timeout: 5_000 },
-  );
-  assert.equal(await page.locator("#signal-run-side-best").innerText(), "10");
-  assert.equal(await page.locator("#signal-run-side-last").innerText(), "0");
-  await page.click("#signal-run-return");
-  await page.waitForSelector("#today-panel:not([hidden])");
 
   await page.click("#open-settings");
   await page.waitForSelector("#settings-dialog[open]");
@@ -698,7 +674,12 @@ try {
   assert.equal(exported.app, "NextMove");
   assert.equal(exported.tasks.length, 5);
   assert.ok(exported.focusSessions.length >= 2);
-  assert.deepEqual(Object.keys(exported.settings).sort(), ["focusSoundEnabled", "theme"]);
+  assert.deepEqual(Object.keys(exported.settings).sort(), [
+    "accentColor",
+    "focusSoundEnabled",
+    "theme",
+  ]);
+  assert.equal(exported.settings.accentColor, "#70B77E");
   mkdirSync(ARTIFACTS, { recursive: true });
   await page.screenshot({ path: path.join(ARTIFACTS, "desktop-settings-light.png"), fullPage: true });
 
@@ -737,7 +718,7 @@ try {
         outcome: "completed",
       },
     ],
-    settings: { theme: "light", focusSoundEnabled: false },
+    settings: { theme: "light", focusSoundEnabled: false, accentColor: "#EF8172" },
   });
   await page.setInputFiles("#import-backup-input", {
     name: "backup.json",
@@ -767,7 +748,87 @@ try {
   );
   assert.equal(await page.locator("#inbox-list .inbox-item").count(), 1);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), "coral");
   assert.equal(await page.locator("#focus-sound").evaluate((el) => el.checked), false);
+
+  step("Inbox schedule action opens a suggested slot, confirms or cancels, and updates wait for open work");
+  const importedInboxItem = page.locator("#inbox-list .inbox-item", { hasText: "Imported note" });
+  await importedInboxItem.locator(".inbox-schedule-button").click();
+  await page.waitForSelector("#task-dialog[open]");
+  assert.match(await page.locator("#task-duration-note").innerText(), /suggested/);
+  const suggestedMinutes = await page.evaluate(() => {
+    const start = document.querySelector("#task-start").value.split(":").map(Number);
+    const end = document.querySelector("#task-end").value.split(":").map(Number);
+    return end[0] * 60 + end[1] - (start[0] * 60 + start[1]);
+  });
+  assert.equal(suggestedMinutes, 30);
+  await page.click("#cancel-task");
+  await page.waitForSelector("#task-dialog", { state: "hidden" });
+  assert.equal(await page.locator("#inbox-list .inbox-item", { hasText: "Imported note" }).count(), 1);
+  await importedInboxItem.locator(".inbox-schedule-button").click();
+  await page.waitForSelector("#task-dialog[open]");
+  await page.click("#save-task");
+  await page.waitForSelector("#task-dialog", { state: "hidden" });
+  assert.equal(await page.locator("#inbox-list .inbox-item", { hasText: "Imported note" }).count(), 0);
+  await captureInboxTask(page, "Follow-up task");
+  const followUpItem = page.locator("#inbox-list .inbox-item", { hasText: "Follow-up task" });
+  await page.evaluate(() => {
+    document.querySelector("#update-banner").hidden = false;
+  });
+  await followUpItem.locator(".task-title").click();
+  assert.equal(await page.locator("#update-reload").isDisabled(), true);
+  assert.match(await page.locator("#update-banner-message").innerText(), /close the open dialog/);
+  await page.click("#cancel-task");
+  await page.waitForSelector("#task-dialog", { state: "hidden" });
+  assert.equal(await page.locator("#update-reload").isDisabled(), false);
+
+  step("Legacy schema-v2 backup without accentColor imports cleanly and preserves onboarding");
+  const legacyV2 = buildBackupPayload({
+    tasks: [
+      {
+        id: "legacy-v2-task",
+        title: "Imported note",
+        status: "open",
+        schedule: null,
+        createdAt: now,
+        updatedAt: now,
+        completedAt: null,
+      },
+    ],
+    focusSessions: [],
+    settings: { theme: "light", focusSoundEnabled: false, accentColor: "#5DD1CF" },
+  });
+  delete legacyV2.settings.accentColor;
+  await page.click("#open-settings");
+  await page.waitForSelector("#settings-dialog[open]");
+  await page.setInputFiles("#import-backup-input", {
+    name: "legacy-v2.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(legacyV2)),
+  });
+  await page.waitForSelector("#import-dialog[open]");
+  await page.click("#replace-import");
+  await page.waitForSelector("#import-dialog", { state: "hidden" });
+  await page.waitForSelector("#settings-dialog", { state: "hidden" });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), "aqua");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(
+    () => document.querySelector("#onboarding-dialog")?.dataset.ready === "true",
+    null,
+    { timeout: 15_000 },
+  );
+  assert.equal(await page.locator("#onboarding-dialog").evaluate((d) => d.open), false);
+  await page.click("#open-settings");
+  await page.waitForSelector("#settings-dialog[open]");
+  await page.setInputFiles("#import-backup-input", {
+    name: "backup-coral.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(importPayload)),
+  });
+  await page.waitForSelector("#import-dialog[open]");
+  await page.click("#replace-import");
+  await page.waitForSelector("#import-dialog", { state: "hidden" });
+  await page.waitForSelector("#settings-dialog", { state: "hidden" });
 
   step("Data and theme survive reload");
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -778,15 +839,25 @@ try {
     1,
   );
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "light");
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.accent), "coral");
 
   step("Manifest and icons are served and app is controlled offline");
   const manifestResponse = await page.request.get(`${origin}/manifest.webmanifest`);
   assert.equal(manifestResponse.status(), 200);
   const manifest = await manifestResponse.json();
+  assert.equal(manifest.id, "./");
+  assert.equal(manifest.display, "standalone");
   assert.equal(manifest.background_color, "#F5F4EF");
   for (const icon of manifest.icons) {
     const iconResponse = await page.request.get(`${origin}/${icon.src}`);
     assert.equal(iconResponse.status(), 200, icon.src);
+  }
+  const swText = await (await page.request.get(`${origin}/sw.js`)).text();
+  const shellMatch = swText.match(/const APP_SHELL = \[([\s\S]*?)\];/);
+  for (const entryMatch of shellMatch[1].matchAll(/"([^"]+)"/g)) {
+    const assetPath = entryMatch[1].replace(/^\.\//, "");
+    const assetResponse = await page.request.get(`${origin}/${assetPath}`);
+    assert.equal(assetResponse.status(), 200, `Precache asset failed: ${entryMatch[1]}`);
   }
   await page.waitForFunction(
     () => Boolean(navigator.serviceWorker?.controller),
@@ -802,11 +873,6 @@ try {
   );
   await page.locator('.nav-item[data-tab="today"]').click();
   assert.ok(await page.locator("#today-panel").isVisible());
-  await page.locator('.nav-item[data-tab="game"]').click();
-  await page.waitForSelector("#signal-run-panel:not([hidden])");
-  assert.equal(await page.locator("#game-ready-best").innerText(), "10");
-  await page.locator("#signal-run-exit-top").click();
-  await page.waitForSelector("#today-panel:not([hidden])");
   await page.screenshot({ path: path.join(ARTIFACTS, "desktop-offline.png"), fullPage: true });
   await context.setOffline(false);
 
@@ -864,34 +930,7 @@ try {
   const mobileClock = await mobilePage.locator("#focus-clock").boundingBox();
   assert.ok(mobileClock.width >= 180 && mobileClock.width <= 260);
   await mobilePage.screenshot({ path: path.join(ARTIFACTS, "mobile-focus.png"), fullPage: true });
-  assert.equal(await mobilePage.locator('#focus-panel [data-open-game]').isVisible(), true);
-  await mobilePage.locator('#focus-panel [data-open-game]').click();
-  await mobilePage.waitForSelector("#signal-run-panel:not([hidden])");
-  assert.equal(await mobilePage.locator("#signal-run-grid .signal-tile").count(), 9);
-  const gameOverflow = await mobilePage.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  assert.ok(gameOverflow <= 1, `Mobile Glyph Shift overflows by ${gameOverflow}px`);
-  await mobilePage.click("#signal-run-play");
-  await mobilePage.waitForFunction(
-    () => document.querySelector("#signal-run-grid .signal-tile:not(:disabled)"),
-    null,
-    { timeout: 8_000 },
-  );
-  assert.equal(await mobilePage.locator("#signal-run-grid").evaluate((grid) =>
-    [...grid.querySelectorAll(".signal-tile")].every((tile) => {
-      const rect = tile.getBoundingClientRect();
-      return rect.width >= 44 && rect.height >= 44;
-    }),
-  ), true);
-  await mobilePage.screenshot({ path: path.join(ARTIFACTS, "glyph-shift-mobile.png"), fullPage: true });
-  await mobilePage.locator("#signal-run-grid .signal-tile.is-target").click();
-  await mobilePage.waitForFunction(
-    () => document.querySelector("#signal-run-score")?.textContent === "10",
-    null,
-    { timeout: 2_000 },
-  );
-  await mobilePage.click("#signal-run-exit-top");
+  await mobilePage.locator('.mobile-nav-item[data-tab="today"]').click();
   await mobilePage.waitForSelector("#today-panel:not([hidden])");
   await captureInboxTask(mobilePage, "Mobile task");
   await mobilePage.screenshot({ path: path.join(ARTIFACTS, "mobile-today.png"), fullPage: true });

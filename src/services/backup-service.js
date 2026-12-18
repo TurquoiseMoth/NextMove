@@ -7,6 +7,10 @@ import {
   canonicalFocusSession,
   isValidFocusSession,
 } from "../domain/focus-session.js";
+import {
+  DEFAULT_ACCENT_COLOR,
+  isAccentColor,
+} from "../domain/appearance.js";
 
 export const BACKUP_SCHEMA_VERSION = 2;
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
@@ -23,7 +27,7 @@ const V2_FIELDS = new Set([
   "settings",
 ]);
 const V1_FIELDS = new Set(["version", "exportedAt", "tasks"]);
-const SETTINGS_FIELDS = new Set(["theme", "focusSoundEnabled"]);
+const SETTINGS_FIELDS = new Set(["theme", "focusSoundEnabled", "accentColor"]);
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -51,7 +55,13 @@ export function buildBackupPayload({ tasks, focusSessions, settings, now = new D
   if (!canonicalSessions.every((session) => isValidFocusSession(session, { strict: true }))) {
     throw new Error("Stored focus sessions contain invalid data; export was cancelled.");
   }
-  if (!settings || !THEMES.has(settings.theme) || typeof settings.focusSoundEnabled !== "boolean") {
+  const accentColor = settings?.accentColor ?? DEFAULT_ACCENT_COLOR;
+  if (
+    !settings ||
+    !THEMES.has(settings.theme) ||
+    typeof settings.focusSoundEnabled !== "boolean" ||
+    !isAccentColor(accentColor)
+  ) {
     throw new Error("Stored settings are invalid; export was cancelled.");
   }
 
@@ -64,6 +74,7 @@ export function buildBackupPayload({ tasks, focusSessions, settings, now = new D
     settings: {
       theme: settings.theme,
       focusSoundEnabled: settings.focusSoundEnabled,
+      accentColor,
     },
   };
 }
@@ -95,6 +106,10 @@ function validateV2(raw) {
   if (typeof raw.settings.focusSoundEnabled !== "boolean") {
     throw new Error("The backup contains an invalid sound preference.");
   }
+  const accentColor = raw.settings.accentColor ?? DEFAULT_ACCENT_COLOR;
+  if (!isAccentColor(accentColor)) {
+    throw new Error("The backup contains an invalid accent color.");
+  }
 
   const tasks = raw.tasks.map((task) =>
     validateStoredTask(task, { strict: true }) ? canonicalTask(task) : null,
@@ -115,6 +130,7 @@ function validateV2(raw) {
     settings: {
       theme: raw.settings.theme,
       focusSoundEnabled: raw.settings.focusSoundEnabled,
+      accentColor,
     },
   };
 }
@@ -138,7 +154,11 @@ function validateLegacyV1(raw) {
     schemaVersion: BACKUP_SCHEMA_VERSION,
     tasks,
     focusSessions: [],
-    settings: { theme: "system", focusSoundEnabled: false },
+    settings: {
+      theme: "system",
+      focusSoundEnabled: false,
+      accentColor: DEFAULT_ACCENT_COLOR,
+    },
   };
 }
 
@@ -182,5 +202,6 @@ export function summarizeBackup(validated) {
     focusSessions: validated.focusSessions.length,
     theme: validated.settings.theme,
     focusSoundEnabled: validated.settings.focusSoundEnabled,
+    accentColor: validated.settings.accentColor,
   };
 }

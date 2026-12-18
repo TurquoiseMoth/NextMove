@@ -26,12 +26,16 @@ import {
   startOfLocalDay,
 } from "./src/domain/schedule.js";
 import {
+  DEFAULT_ACCENT_COLOR,
+  isAccentColor,
+} from "./src/domain/appearance.js";
+import {
   renderCalendar,
   scrollCalendarToInitialPosition,
 } from "./src/features/calendar/calendar-view.js";
 import { createFocusController } from "./src/features/focus/focus-controller.js";
 import { createReviewView } from "./src/features/review/review-view.js";
-import { createSignalRunController } from "./src/features/signal-run/signal-run-controller.js";
+import { createAppearanceService } from "./src/services/appearance-service.js";
 import {
   MAX_BACKUP_BYTES,
   buildBackupPayload,
@@ -45,6 +49,8 @@ import {
   subscribeSoundPreference,
 } from "./src/services/preferences-service.js";
 import { prepareAudio } from "./src/services/audio-service.js";
+import { createPwaService } from "./src/services/pwa-service.js";
+import { createCheckSvg, createDeleteSvg, makeElement } from "./src/ui/dom.js";
 
 const appShell = document.querySelector("#app-shell");
 const sidebarToggle = document.querySelector("#sidebar-toggle");
@@ -53,7 +59,6 @@ const tabButtons = document.querySelectorAll("[data-tab]");
 const panels = document.querySelectorAll("[data-panel]");
 const liveRegion = document.querySelector("#live-region");
 const storageBanner = document.querySelector("#storage-banner");
-const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
 
 let tasks = [];
 let displayedDate = new Date();
@@ -64,16 +69,10 @@ let undoSnapshot = null;
 let undoTimer = null;
 const completionLocks = new Set();
 let lastRenderedMinute = null;
-let currentThemePreference = "system";
-let currentAccent = "#5DD1CF";
-let currentIcon = "default";
 let pendingImport = null;
 let importReturnFocus = null;
-let serviceWorkerRegistration = null;
-let updateReloadRequested = false;
 let focusController = null;
 let reviewView = null;
-let signalRunController = null;
 
 /* ------------------------------------------------------------------ */
 /* Shared feedback                                                      */
@@ -96,45 +95,13 @@ function clearStorageError() {
   storageBanner.hidden = true;
 }
 
-function makeElement(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
-
-function createCheckSvg() {
-  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  icon.setAttribute("aria-hidden", "true");
-  icon.setAttribute("viewBox", "0 0 24 24");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", "m5.5 12.5 4.2 4.2L18.5 7.5");
-  icon.append(path);
-  return icon;
-}
-
-function createDeleteSvg() {
-  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  icon.setAttribute("aria-hidden", "true");
-  icon.setAttribute("viewBox", "0 0 24 24");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute(
-    "d",
-    "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3",
-  );
-  icon.append(path);
-  return icon;
-}
+const appearanceService = createAppearanceService({ announce, showStorageError });
 
 /* ------------------------------------------------------------------ */
 /* Navigation                                                           */
 /* ------------------------------------------------------------------ */
 
 function setTab(tabName) {
-  const currentTab = [...panels].find((panel) => !panel.hidden)?.dataset.panel;
-  if (currentTab === "game" && tabName !== "game") {
-    signalRunController?.onNavigateAway();
-  }
   panels.forEach((panel) => {
     const active = panel.dataset.panel === tabName;
     panel.hidden = !active;
@@ -145,14 +112,13 @@ function setTab(tabName) {
       panel.classList.add("tab-panel-enter");
     }
   });
-  document.body.classList.toggle("is-game-open", tabName === "game");
   tabButtons.forEach((button) => {
     const active = button.dataset.tab === tabName;
     button.classList.toggle("is-active", active);
     if (active) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
-  const viewName = tabName === "game" ? "Pulse Grid" : tabName.charAt(0).toUpperCase() + tabName.slice(1);
+  const viewName = tabName.charAt(0).toUpperCase() + tabName.slice(1);
   document.title = `${viewName} — NextMove`;
   announce(`${viewName} view opened`);
   const heading = [...panels].find((panel) => panel.dataset.panel === tabName)?.querySelector("h1");
@@ -171,15 +137,11 @@ function setTab(tabName) {
   }
   if (tabName === "focus") focusController?.render();
   if (tabName === "review") void reviewView?.render();
-  if (tabName === "game") signalRunController?.render();
 }
 
 tabButtons.forEach((button) =>
   button.addEventListener("click", () => setTab(button.dataset.tab)),
 );
-document.querySelectorAll("[data-open-game]").forEach((button) => {
-  button.addEventListener("click", () => setTab("game"));
-});
 
 function closeSidebar() {
   appShell.classList.add("is-sidebar-closed");
@@ -199,133 +161,6 @@ function openSidebar() {
 
 sidebarToggle.addEventListener("click", closeSidebar);
 sidebarReopen.addEventListener("click", openSidebar);
-
-/* ------------------------------------------------------------------ */
-/* Theme                                                                */
-/* ------------------------------------------------------------------ */
-
-function updateThemeButtons(preference) {
-  document.querySelectorAll(".theme-option").forEach((button) => {
-    const active = button.dataset.themeValue === preference;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-}
-
-function applyTheme(preference) {
-  const safePreference = ["system", "light", "dark"].includes(preference)
-    ? preference
-    : "system";
-  currentThemePreference = safePreference;
-  const resolved =
-    safePreference === "system" ? (mediaQuery.matches ? "dark" : "light") : safePreference;
-  document.documentElement.dataset.theme = resolved;
-  updateThemeButtons(safePreference);
-  applyAccent(currentAccent);
-}
-
-async function initializeTheme() {
-  let preference = await getSetting("theme");
-  if (!["system", "light", "dark"].includes(preference)) {
-    const legacy = localStorage.getItem("nextmove-theme");
-    preference = legacy === "light" || legacy === "dark" ? legacy : "system";
-    await setSetting("theme", preference);
-    localStorage.removeItem("nextmove-theme");
-  }
-  applyTheme(preference);
-
-  document.querySelector("#theme-segmented").addEventListener("click", async (event) => {
-    const button = event.target.closest(".theme-option");
-    if (!button) return;
-    const next = button.dataset.themeValue;
-    if (!["system", "light", "dark"].includes(next)) return;
-    const previous = currentThemePreference;
-    applyTheme(next);
-    try {
-      await setSetting("theme", next);
-      announce(`Theme set to ${next}`);
-    } catch {
-      applyTheme(previous);
-      showStorageError("The theme changed for this session, but the preference could not be saved.");
-    }
-  });
-}
-
-const ACCENTS = {
-  "#5DD1CF": "aqua",
-  "#7C9EFF": "blue",
-  "#F0A35A": "amber",
-  "#C084FC": "violet",
-};
-
-function applyAccent(value) {
-  const safeValue = Object.hasOwn(ACCENTS, value) ? value : "#5DD1CF";
-  currentAccent = safeValue;
-  document.documentElement.dataset.accent = ACCENTS[safeValue];
-  document.querySelector('meta[name="theme-color"]').setAttribute("content", safeValue);
-  document.querySelectorAll(".accent-option").forEach((button) => {
-    const active = button.dataset.accentValue === safeValue;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-}
-
-function applyAppIcon(value) {
-  currentIcon = ["default", "orbit", "chevron"].includes(value) ? value : "default";
-  const iconPath = currentIcon === "default"
-    ? "assets/icons/icon.svg"
-    : `assets/icons/icon-${currentIcon}.svg`;
-  document.querySelectorAll(".brand-icon").forEach((image) => {
-    image.src = iconPath;
-  });
-  document.querySelectorAll('link[rel="icon"]').forEach((link) => {
-    link.href = iconPath;
-    link.type = "image/svg+xml";
-    link.removeAttribute("sizes");
-  });
-  document.querySelectorAll(".icon-option").forEach((button) => {
-    const active = button.dataset.iconValue === currentIcon;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-}
-
-async function initializeAppearanceChoices() {
-  const [accent, icon] = await Promise.all([
-    getSetting("accentColor"),
-    getSetting("appIcon"),
-  ]);
-  applyAccent(accent);
-  applyAppIcon(icon);
-  document.querySelector("#accent-segmented").addEventListener("click", async (event) => {
-    const button = event.target.closest(".accent-option");
-    if (!button) return;
-    const previous = currentAccent;
-    applyAccent(button.dataset.accentValue);
-    try {
-      await setSetting("accentColor", currentAccent);
-    } catch (error) {
-      applyAccent(previous);
-      showStorageError(error.message || "The accent color could not be saved.");
-    }
-  });
-  document.querySelector("#icon-segmented").addEventListener("click", async (event) => {
-    const button = event.target.closest(".icon-option");
-    if (!button) return;
-    const previous = currentIcon;
-    applyAppIcon(button.dataset.iconValue);
-    try {
-      await setSetting("appIcon", currentIcon);
-    } catch (error) {
-      applyAppIcon(previous);
-      showStorageError(error.message || "The app icon could not be saved.");
-    }
-  });
-}
-
-mediaQuery.addEventListener("change", () => {
-  if (currentThemePreference === "system") applyTheme("system");
-});
 
 /* ------------------------------------------------------------------ */
 /* Date header and clock                                                */
@@ -596,9 +431,17 @@ function renderInbox() {
     title.setAttribute("aria-label", `Edit ${task.title}`);
     title.addEventListener("click", (event) => openTaskDialog(task, event.currentTarget));
 
+    const schedule = makeElement("button", "inbox-schedule-button", "Schedule");
+    schedule.type = "button";
+    schedule.setAttribute("aria-label", `Schedule ${task.title} in a suggested 30-minute slot`);
+    schedule.addEventListener("click", (event) => {
+      openTaskDialog(task, event.currentTarget, suggestScheduleSlot(displayedDate));
+    });
+
     item.append(
       title,
       makeElement("span", "unscheduled-label", "Unscheduled"),
+      schedule,
       buildRowDeleteButton(task),
       buildCheckButton(task),
     );
@@ -758,7 +601,6 @@ customRepeatInterval.addEventListener("input", updateRepeatHint);
 customRepeatUnit.addEventListener("change", updateRepeatHint);
 
 function openTaskDialog(task = null, control = document.querySelector("#capture-button"), prefill = null) {
-  signalRunController?.pauseForOverlay();
   openingControl = control;
   editingTaskId = task?.id ?? null;
   formError.textContent = "";
@@ -779,7 +621,7 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
   } else {
     taskKicker.textContent = "";
   }
-  taskKicker.hidden = false;
+  taskKicker.hidden = !taskKicker.textContent;
   titleInput.value = task?.title ?? "";
   repeatPatternSelect.replaceChildren(
     new Option("Does not repeat", "none"),
@@ -839,6 +681,7 @@ function openTaskDialog(task = null, control = document.querySelector("#capture-
   }
 
   taskDialog.showModal();
+  pwaService.updateReloadAvailability();
   titleInput.focus();
 }
 
@@ -847,9 +690,102 @@ function closeTaskDialog() {
   if (openingControl?.isConnected) openingControl.focus();
 }
 
+function suggestScheduleSlot(date) {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const today = new Date();
+  const isToday =
+    day.getFullYear() === today.getFullYear() &&
+    day.getMonth() === today.getMonth() &&
+    day.getDate() === today.getDate();
+  const currentMinute = today.getHours() * 60 + today.getMinutes();
+  const firstMinute = isToday ? (Math.floor(currentMinute / 30) + 1) * 30 : 9 * 60;
+
+  for (let minute = firstMinute; minute + 30 < 24 * 60; minute += 30) {
+    const startAt = new Date(
+      day.getFullYear(),
+      day.getMonth(),
+      day.getDate(),
+      Math.floor(minute / 60),
+      minute % 60,
+    ).getTime();
+    const endAt = startAt + 30 * 60 * 1000;
+    const overlaps = tasks.some(
+      (task) =>
+        task.status !== "archived" &&
+        task.schedule &&
+        task.schedule.startAt < endAt &&
+        startAt < task.schedule.endAt,
+    );
+    if (!overlaps) {
+      return {
+        date: formatLocalDateInput(startAt),
+        startTime: formatLocalTimeInput(startAt),
+        endTime: formatLocalTimeInput(endAt),
+      };
+    }
+  }
+
+  const nextDay = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 9);
+  return {
+    date: formatLocalDateInput(nextDay.getTime()),
+    startTime: "09:00",
+    endTime: "09:30",
+  };
+}
+
+const inboxQuickCapture = document.querySelector("#inbox-quick-capture");
+const inboxQuickTitle = document.querySelector("#inbox-quick-title");
+const inboxQuickError = document.querySelector("#inbox-quick-error");
+inboxQuickCapture.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  inboxQuickError.textContent = "";
+  const validation = validateTaskInput({
+    title: inboxQuickTitle.value,
+    date: "",
+    startTime: "",
+    endTime: "",
+  });
+  if (validation.error) {
+    inboxQuickError.textContent = validation.error;
+    inboxQuickTitle.focus();
+    return;
+  }
+
+  const now = Date.now();
+  const task = {
+    id: createTaskId(),
+    title: validation.value.title,
+    status: "open",
+    schedule: null,
+    createdAt: now,
+    updatedAt: now,
+    completedAt: null,
+  };
+  try {
+    await saveTask(task);
+    tasks = [...tasks, task];
+    inboxQuickTitle.value = "";
+    clearStorageError();
+    render();
+    announce("Task added to Inbox");
+  } catch (error) {
+    showStorageError(error.message || "The task could not be saved.");
+  }
+});
+
 document
   .querySelector("#capture-button")
-  .addEventListener("click", (event) => openTaskDialog(null, event.currentTarget));
+  .addEventListener("click", (event) => {
+    if (!document.querySelector("#today-panel").hidden) {
+      inboxQuickTitle.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "center",
+      });
+      inboxQuickTitle.focus();
+      return;
+    }
+    openTaskDialog(null, event.currentTarget);
+  });
 document.querySelector("#close-task-dialog").addEventListener("click", closeTaskDialog);
 document.querySelector("#cancel-task").addEventListener("click", closeTaskDialog);
 taskDialog.addEventListener("cancel", (event) => {
@@ -859,7 +795,7 @@ taskDialog.addEventListener("cancel", (event) => {
 
 document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-  if (taskDialog.open || settingsDialog.open || importDialog.open) return;
+  if (taskDialog.open || settingsDialog.open || importDialog.open || onboardingDialog.open) return;
 
   const target = event.target;
   const tagName = target?.tagName;
@@ -1036,12 +972,12 @@ const importDialog = document.querySelector("#import-dialog");
 const settingsSoundCheckbox = document.querySelector("#settings-sound");
 
 function openSettingsDialog(trigger) {
-  signalRunController?.pauseForOverlay();
   settingsReturnFocus = trigger;
-  updateThemeButtons(currentThemePreference);
+  appearanceService.syncControls();
   settingsSoundCheckbox.checked = isSoundEnabled();
   renderArchived();
   settingsDialog.showModal();
+  pwaService.updateReloadAvailability();
 }
 
 function closeSettingsDialog() {
@@ -1150,18 +1086,22 @@ function renderArchived() {
 /* ------------------------------------------------------------------ */
 
 async function gatherBackupData() {
-  const [storedTasks, storedSessions, theme, soundEnabled] = await Promise.all([
+  const [storedTasks, storedSessions, theme, soundEnabled, accentColor] = await Promise.all([
     getAllTasks(),
     getFocusSessions(),
     getSetting("theme"),
     getSetting("focusSoundEnabled"),
+    getSetting("accentColor"),
   ]);
   return buildBackupPayload({
     tasks: storedTasks,
     focusSessions: storedSessions,
     settings: {
-      theme: ["system", "light", "dark"].includes(theme) ? theme : currentThemePreference,
+      theme: ["system", "light", "dark"].includes(theme)
+        ? theme
+        : appearanceService.getThemePreference(),
       focusSoundEnabled: soundEnabled === undefined ? true : soundEnabled === true,
+      accentColor: isAccentColor(accentColor) ? accentColor : DEFAULT_ACCENT_COLOR,
     },
   });
 }
@@ -1208,16 +1148,17 @@ document.querySelector("#import-backup-input").addEventListener("change", async 
     document.querySelector("#import-dialog-summary").textContent =
       `This backup contains ${summary.tasks} ${summary.tasks === 1 ? "task" : "tasks"} and ` +
       `${summary.focusSessions} ${summary.focusSessions === 1 ? "focus session" : "focus sessions"}. ` +
-      `Replacing will overwrite the current tasks, focus history, theme and sound preference. ` +
+      `Replacing will overwrite the current tasks, focus history, theme, accent color and sound preference. ` +
       `Export your current data first if you need a copy.`;
     document.querySelector("#import-dialog-note").textContent =
-      `Theme: ${summary.theme} · Completion sound: ${summary.focusSoundEnabled ? "on" : "off"}`;
+      `Theme: ${summary.theme} · Accent: ${summary.accentColor} · Completion sound: ${summary.focusSoundEnabled ? "on" : "off"}`;
     document
       .querySelectorAll("#replace-import, #cancel-import, #cancel-import-x, #export-before-import")
       .forEach((button) => {
         button.disabled = false;
       });
     importDialog.showModal();
+    pwaService.updateReloadAvailability();
   } catch (error) {
     pendingImport = null;
     showStorageError(error.message || "The backup file could not be read.");
@@ -1253,7 +1194,8 @@ document.querySelector("#replace-import").addEventListener("click", async () => 
   try {
     await replaceAllData(importData);
     tasks = await getAllTasks();
-    applyTheme(importData.settings.theme);
+    appearanceService.applyTheme(importData.settings.theme);
+    appearanceService.applyAccent(importData.settings.accentColor);
     await setSoundPreference(importData.settings.focusSoundEnabled);
     closeImportDialog();
     closeSettingsDialog();
@@ -1272,105 +1214,82 @@ document.querySelector("#replace-import").addEventListener("click", async () => 
   }
 });
 
-/* App information: version, offline readiness, storage persistence */
-const storageStatusEl = document.querySelector("#app-storage-status");
-const offlineStatusEl = document.querySelector("#app-offline-status");
-
-async function initializeStorageInfo() {
-  if (!("storage" in navigator) || typeof navigator.storage.persist !== "function") {
-    storageStatusEl.textContent = "Persistence API unavailable";
-    return;
-  }
-  try {
-    let persisted = false;
-    if (typeof navigator.storage.persisted === "function") {
-      persisted = await navigator.storage.persisted();
-    }
-    if (!persisted) {
-      persisted = await navigator.storage.persist();
-    }
-    storageStatusEl.textContent = persisted
-      ? "Persistent storage granted"
-      : "Best effort — the browser may clear data under pressure";
-  } catch {
-    storageStatusEl.textContent = "Persistence status unavailable";
-  }
-}
-
-function setOfflineStatus(text) {
-  offlineStatusEl.textContent = text;
-}
-
 /* ------------------------------------------------------------------ */
-/* Service worker                                                       */
+/* Onboarding & PWA lifecycle                                           */
 /* ------------------------------------------------------------------ */
 
-function showUpdateBanner() {
-  const banner = document.querySelector("#update-banner");
-  banner.hidden = false;
-  announce("A new version of NextMove is ready. Reload when convenient.");
-}
+const onboardingDialog = document.querySelector("#onboarding-dialog");
+const onboardingSteps = [...document.querySelectorAll("[data-onboarding-step]")];
+const onboardingProgress = document.querySelector("#onboarding-progress");
+const onboardingBack = document.querySelector("#onboarding-back");
+const onboardingNext = document.querySelector("#onboarding-next");
+let onboardingStepIndex = 0;
 
-document.querySelector("#update-reload").addEventListener("click", () => {
-  if (taskDialog.open || settingsDialog.open || importDialog.open) {
-    const proceed = window.confirm(
-      "A NextMove form or settings dialog is open. Reloading now may discard unsaved changes. Reload anyway?",
-    );
-    if (!proceed) return;
-  }
-  const waiting = serviceWorkerRegistration?.waiting;
-  if (!waiting) {
-    window.location.reload();
-    return;
-  }
-  updateReloadRequested = true;
-  waiting.postMessage({ type: "SKIP_WAITING" });
+const pwaService = createPwaService({
+  announce,
+  isDialogOpen: () =>
+    taskDialog.open || settingsDialog.open || importDialog.open || onboardingDialog.open,
 });
 
-function registerServiceWorker() {
-  if (!("serviceWorker" in navigator) || window.location.protocol === "file:") {
-    setOfflineStatus("Unavailable — serve the app over localhost or HTTPS");
-    return;
-  }
+for (const dialog of [taskDialog, settingsDialog, importDialog, onboardingDialog]) {
+  dialog.addEventListener("close", pwaService.updateReloadAvailability);
+}
 
-  navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (updateReloadRequested) {
-      updateReloadRequested = false;
-      window.location.reload();
-    }
+function renderOnboardingStep() {
+  onboardingSteps.forEach((step, index) => {
+    step.hidden = index !== onboardingStepIndex;
   });
-
-  navigator.serviceWorker
-    .register("./sw.js")
-    .then((registration) => {
-      serviceWorkerRegistration = registration;
-      setOfflineStatus("Preparing app shell cache");
-      void navigator.serviceWorker.ready.then(() => {
-        setOfflineStatus("Ready offline after this load");
-      });
-
-      if (registration.waiting) showUpdateBanner();
-      registration.addEventListener("updatefound", () => {
-        const installing = registration.installing;
-        if (!installing) return;
-        installing.addEventListener("statechange", () => {
-          if (installing.state === "installed" && navigator.serviceWorker.controller) {
-            showUpdateBanner();
-          }
-        });
-      });
-    })
-    .catch(() => {
-      setOfflineStatus("Service worker registration failed");
-    });
+  onboardingDialog.setAttribute("aria-labelledby", `onboarding-title${onboardingStepIndex ? `-${onboardingStepIndex + 1}` : ""}`);
+  onboardingProgress.textContent = `Step ${onboardingStepIndex + 1} of ${onboardingSteps.length}`;
+  onboardingBack.hidden = onboardingStepIndex === 0;
+  onboardingNext.textContent =
+    onboardingStepIndex === onboardingSteps.length - 1 ? "Start planning" : "Continue";
 }
 
-window.addEventListener("online", () => {
-  if (navigator.serviceWorker?.controller) setOfflineStatus("Ready offline after this load");
+async function finishOnboarding() {
+  try {
+    await setSetting("onboardingComplete", true);
+    onboardingDialog.close();
+    announce("You’re ready to plan your day");
+  } catch (error) {
+    showStorageError(error.message || "Your onboarding preference could not be saved.");
+  }
+}
+
+onboardingBack.addEventListener("click", () => {
+  if (onboardingStepIndex === 0) return;
+  onboardingStepIndex -= 1;
+  renderOnboardingStep();
 });
-window.addEventListener("offline", () => {
-  announce("You are offline. NextMove continues to work.");
+onboardingNext.addEventListener("click", () => {
+  if (onboardingStepIndex === onboardingSteps.length - 1) {
+    void finishOnboarding();
+    return;
+  }
+  onboardingStepIndex += 1;
+  renderOnboardingStep();
 });
+document.querySelector("#onboarding-skip").addEventListener("click", () => {
+  void finishOnboarding();
+});
+onboardingDialog.addEventListener("cancel", (event) => {
+  event.preventDefault();
+  void finishOnboarding();
+});
+
+async function initializeOnboarding() {
+  const completed = await getSetting("onboardingComplete");
+  onboardingDialog.dataset.ready = "true";
+  if (completed === true) return;
+  if (tasks.length > 0) {
+    await setSetting("onboardingComplete", true);
+    return;
+  }
+  onboardingStepIndex = 0;
+  renderOnboardingStep();
+  onboardingDialog.showModal();
+  pwaService.updateReloadAvailability();
+}
 
 /* ------------------------------------------------------------------ */
 /* Focus and Review                                                     */
@@ -1386,16 +1305,7 @@ function createFeatures() {
     showStorageError,
     onOpenTask: (task, control) => openTaskDialog(task, control),
   });
-  signalRunController = createSignalRunController({
-    announce,
-    showStorageError,
-    onExit: () => setTab("today"),
-  });
-  return Promise.all([
-    focusController.init(),
-    loadSoundPreference(),
-    signalRunController.init(),
-  ]);
+  return Promise.all([focusController.init(), loadSoundPreference()]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1438,33 +1348,35 @@ async function refreshTasksFromStorage() {
 
 async function initialize() {
   try {
-    await initializeTheme();
-    await initializeAppearanceChoices();
+    await appearanceService.init();
   } catch (error) {
-    applyTheme("system");
-    applyAccent("#5DD1CF");
-    applyAppIcon("default");
+    appearanceService.applyTheme("system");
+    appearanceService.applyAccent(DEFAULT_ACCENT_COLOR);
     showStorageError(error.message || "Appearance preferences could not be loaded.");
   }
 
   await initializeTasks();
   await createFeatures();
+  try {
+    await initializeOnboarding();
+  } catch (error) {
+    onboardingDialog.dataset.ready = "true";
+    showStorageError(error.message || "Onboarding could not be loaded.");
+  }
 
   tickClock();
   window.setInterval(tickClock, 1000);
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      signalRunController?.pauseOnHidden();
       return;
     }
     tickClock();
     void refreshTasksFromStorage();
+    void pwaService.checkForAppUpdate();
   });
-  window.addEventListener("pagehide", () => signalRunController?.pauseOnHidden());
 
-  void initializeStorageInfo();
-  registerServiceWorker();
+  pwaService.init();
 }
 
 initialize();

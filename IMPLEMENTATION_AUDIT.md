@@ -235,15 +235,46 @@ behavior.
 
 ## User-requested follow-up
 
-- The single approved optional game is now presented as **Pulse Grid**. Its existing
-  `signal-run` module and IndexedDB keys remain internal for compatibility; the game remains
-  independent of task, focus, calendar, and review statistics.
-- Today tasks can repeat daily or weekly. The next occurrence is created atomically with
-  completion, only after completion, in the existing tasks store. Reopening an occurrence does
-  not create another one; missed dates are skipped rather than backfilled.
-- The project accent is now `#5DD1CF`, with contrast-safe foreground tokens in light and dark
-  themes. The application-shell cache includes the recurrence module.
-- `NextMoveAISpec.md` was not modified. No additional games, stores, services, or tracking were
-  introduced.
-- Tests for this follow-up were intentionally not run at the user's request; these changes
-  remain unverified by automated test execution.
+- Pulse Grid has been separated into the standalone `../PulseGrid` project with its own
+  repository, storage, and offline app shell. Its former NextMove integration was removed;
+  existing browser scores are not migrated.
+- Today tasks support daily, weekly, and custom day/week recurrence to fit study routines. The
+  next occurrence is created atomically with completion, only after completion, in the existing
+  `tasks` store. Reopening an occurrence does not create another one; missed dates are skipped
+  rather than backfilled.
+- Quick capture and scheduling were streamlined: Today's Inbox includes inline quick capture
+  (unscheduled by default), and each Inbox task has a `Schedule` button that opens the task
+  editor prefilled with a suggested free 30-minute slot requiring explicit user confirmation.
+  Task rows and Inbox items use clear outlined cards inspired by the visual reference.
+- Appearance retains `system` / `light` / `dark` modes without an alternate clock style, removes
+  alternate icon artwork choices, and expands the accent system to eight palettes (`#5DD1CF` Aqua
+  default, Blue, Amber, Violet, Green, Rose, Coral, Slate) in `src/domain/appearance.js`. The
+  selected accent tints `theme-color` and the original NextMove SVG artwork in-app and in the
+  browser tab, with an explicit note in Settings that installed Home Screen icons may remain
+  cached by the platform.
+- Added a brief, skippable three-step onboarding dialog (`onboardingComplete` stored in IndexedDB
+  and preserved across backup replacement).
+- Added quiet, throttled service-worker update checks (`sw.js` cache `nextmove-v8`, precaching all modules including `src/ui/dom.js`, `src/services/appearance-service.js`, and `src/services/pwa-service.js`), reload blocking while dialogs are open so unsaved work is protected, and `beforeinstallprompt` install handling with honest platform guidance when native install prompts are unavailable.
+- Integrated crisp ink-outlined task cards, soft tonal Calendar event blocks with dashed half-hour grid lines, day-first week strip chips, and circular outlined dialog close buttons inspired by the visual reference into NextMove's warm paper-and-ink design system, while cleaning up `app.js` and removing unused alternate icon SVGs.
+- Added a Focus **Break** mode (`5 / 10 / 15` min presets or `1–60` min custom, persisted across reload without polluting Review's Focus history, with one-tap post-session `Take a 5 min break` / `Back to Focus` transitions) and redesigned `#focus-clock` into a calibrated 60-tick route chronometer dial with a live target end-time readout (`Ends HH:MM`).
+- `NextMoveAISpec.md` was updated to reflect these confirmed product decisions.
+
+### Latest verification results
+
+- **Unit tests (`npm test`):** 58 passed, 0 failed (`node --test "tests/unit/*.test.js"`), covering
+  task validation, recurrence, schedule/Next Move/overlap lanes, focus timer recovery/break mode/
+  exactly-once completion, review aggregation, schema-v1/v2 backup export/import including accent
+  defaults, and PWA `manifest.webmanifest` + `sw.js` `APP_SHELL` completeness.
+- **Browser E2E (`npm run test:e2e`):** All 29 Playwright Chromium steps passed, covering 3-step
+  onboarding completion/skip and reload persistence, non-autofocus startup, inline Inbox capture
+  and validation, `N` shortcut and `#capture-button` focus behavior, schedule slot suggestion
+  confirm/cancel, daily recurrence, archive/restore, delete/undo, Focus chronometer dial ticks,
+  reload recovery, early/natural completion, Break mode persistence and Review exclusion, Review
+  totals, all 8 accent palettes across light/dark themes and tinted SVG icon, schema-v2 backup
+  export/import (including legacy v2 without `accentColor` and `onboardingComplete` preservation),
+  `beforeinstallprompt` flow, update-reload dialog guard, full `APP_SHELL` HTTP 200 and offline
+  service-worker reload, zero console/page/request/CSP errors, reduced-motion layout, and
+  responsive widths (360–1440 px desktop and 390×844 mobile).
+- **Remaining platform-only manual checks:** Physical iOS Safari and Android Home Screen install /
+  cached-icon behavior, native screen-reader traversal (VoiceOver/TalkBack), real storage-pressure
+  eviction, and closed/suspended-app audio behavior.

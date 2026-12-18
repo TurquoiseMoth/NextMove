@@ -9,6 +9,7 @@ import {
   minutesSinceStartOfDay,
   startOfLocalDay,
 } from "../../domain/schedule.js";
+import { makeElement } from "../../ui/dom.js";
 
 export const CALENDAR_HOUR_HEIGHT = 88;
 const SLOT_MINUTES = 30;
@@ -19,19 +20,17 @@ const fullDateFormatter = new Intl.DateTimeFormat(undefined, {
   month: "long",
   year: "numeric",
 });
-const weekdayLongFormatter = new Intl.DateTimeFormat(undefined, { weekday: "long" });
-const weekdayShortFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short" });
-
-function makeElement(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
+const weekdayLongFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: "long",
+});
+const weekdayShortFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+});
 
 function getTaskVisualState(task, now = Date.now()) {
   if (task.status === "completed") return "completed";
-  if (task.schedule.startAt <= now && now < task.schedule.endAt) return "current";
+  if (task.schedule.startAt <= now && now < task.schedule.endAt)
+    return "current";
   if (task.schedule.endAt <= now) return "past";
   return "upcoming";
 }
@@ -73,10 +72,13 @@ export function renderCalendar({
   jumpTodayBtn.hidden = isViewingToday;
   datePicker.value = formatLocalDateInput(displayedDate.getTime());
 
-  const activeTasks = tasks.filter((task) => task.status !== "archived" && task.schedule);
-  const dayTasks = activeTasks.filter((task) => belongsToLocalDate(task, displayedDate));
-  summaryEl.textContent =
-    `${dayTasks.length} scheduled ${dayTasks.length === 1 ? "task" : "tasks"}`;
+  const activeTasks = tasks.filter(
+    (task) => task.status !== "archived" && task.schedule,
+  );
+  const dayTasks = activeTasks.filter((task) =>
+    belongsToLocalDate(task, displayedDate),
+  );
+  summaryEl.textContent = `${dayTasks.length} scheduled ${dayTasks.length === 1 ? "task" : "tasks"}`;
 
   /* Compact 7-day strip */
   stripEl.replaceChildren();
@@ -88,7 +90,9 @@ export function renderCalendar({
     const dayKey = startOfLocalDay(dateObj);
     const isSelected = dayKey === selectedDayKey;
     const isToday = dayKey === todayKey;
-    const dayTaskCount = activeTasks.filter((task) => belongsToLocalDate(task, dateObj)).length;
+    const dayTaskCount = activeTasks.filter((task) =>
+      belongsToLocalDate(task, dateObj),
+    ).length;
     const hasTasks = dayTaskCount > 0;
     const taskCountLabel = hasTasks
       ? `, ${dayTaskCount} scheduled ${dayTaskCount === 1 ? "task" : "tasks"}`
@@ -100,11 +104,18 @@ export function renderCalendar({
     );
     chip.type = "button";
     chip.setAttribute("aria-pressed", String(isSelected));
-    chip.setAttribute("aria-label", `${fullDateFormatter.format(dateObj)}${taskCountLabel}`);
+    chip.setAttribute(
+      "aria-label",
+      `${fullDateFormatter.format(dateObj)}${taskCountLabel}`,
+    );
 
     chip.append(
-      makeElement("span", "chip-weekday", weekdayShortFormatter.format(dateObj)),
       makeElement("span", "chip-daynum", String(dateObj.getDate())),
+      makeElement(
+        "span",
+        "chip-weekday",
+        weekdayShortFormatter.format(dateObj),
+      ),
     );
     const dot = makeElement("span", `chip-dot${hasTasks ? " has-tasks" : ""}`);
     dot.setAttribute("aria-hidden", "true");
@@ -168,40 +179,57 @@ export function renderCalendar({
   eventsLayer.replaceChildren();
   const placements = computeOverlapLanes(dayTasks);
 
-  placements.forEach(({ task, startMinutes, endMinutes, laneIndex, laneCount, stackIndex }) => {
-    const durationMinutes = Math.max(15, endMinutes - startMinutes);
-    const topPx = (startMinutes / 60) * CALENDAR_HOUR_HEIGHT;
-    const heightPx = Math.max(36, (durationMinutes / 60) * CALENDAR_HOUR_HEIGHT - 2);
-    const state = getTaskVisualState(task, now);
-    const isCompact = heightPx < 52;
+  placements.forEach(
+    ({ task, startMinutes, endMinutes, laneIndex, laneCount, stackIndex }) => {
+      const durationMinutes = Math.max(15, endMinutes - startMinutes);
+      const topPx = (startMinutes / 60) * CALENDAR_HOUR_HEIGHT;
+      const heightPx = Math.max(
+        36,
+        (durationMinutes / 60) * CALENDAR_HOUR_HEIGHT - 2,
+      );
+      const state = getTaskVisualState(task, now);
+      const isCompact = heightPx < 52;
 
-    const card = makeElement(
-      "button",
-      `calendar-event is-${state}${laneCount > 1 ? " has-overlap" : ""}${isCompact ? " is-compact" : ""}`,
-    );
-    card.type = "button";
-    card.title = `${task.title} · ${formatLocalTime(task.schedule.startAt)}–${formatLocalTime(task.schedule.endAt)}`;
-    card.style.top = `${topPx}px`;
-    card.style.height = `${heightPx}px`;
-    card.style.setProperty("--lane-index", String(laneIndex));
-    card.style.setProperty("--lane-count", String(laneCount));
-    card.style.setProperty("--stack-index", String(stackIndex));
+      const card = makeElement(
+        "button",
+        `calendar-event is-${state}${laneCount > 1 ? " has-overlap" : ""}${isCompact ? " is-compact" : ""}`,
+      );
+      card.type = "button";
+      card.title = `${task.title} · ${formatLocalTime(task.schedule.startAt)}–${formatLocalTime(task.schedule.endAt)}`;
+      card.style.top = `${topPx}px`;
+      card.style.height = `${heightPx}px`;
+      card.style.setProperty("--lane-index", String(laneIndex));
+      card.style.setProperty("--lane-count", String(laneCount));
+      card.style.setProperty("--stack-index", String(stackIndex));
 
-    const rangeText = `${formatLocalTime(task.schedule.startAt)}–${formatLocalTime(task.schedule.endAt)}`;
-    const stateLabel =
-      state === "completed" ? "Completed" :
-      state === "current" ? "In progress" :
-      state === "past" ? "Past due" :
-      formatRelativeTimeUntil(task.schedule.startAt, now);
+      const rangeText = `${formatLocalTime(task.schedule.startAt)}–${formatLocalTime(task.schedule.endAt)}`;
+      const stateLabel =
+        state === "completed"
+          ? "Completed"
+          : state === "current"
+            ? "In progress"
+            : state === "past"
+              ? "Past due"
+              : formatRelativeTimeUntil(task.schedule.startAt, now);
 
-    card.setAttribute("aria-label", `${task.title}, ${rangeText}, ${stateLabel}`);
-    card.append(
-      makeElement("span", "calendar-event-title", task.title),
-      makeElement("span", "calendar-event-meta", `${rangeText} · ${stateLabel}`),
-    );
-    card.addEventListener("click", (event) => onOpenTaskDialog(task, event.currentTarget));
-    eventsLayer.append(card);
-  });
+      card.setAttribute(
+        "aria-label",
+        `${task.title}, ${rangeText}, ${stateLabel}`,
+      );
+      card.append(
+        makeElement("span", "calendar-event-title", task.title),
+        makeElement(
+          "span",
+          "calendar-event-meta",
+          `${rangeText} · ${stateLabel}`,
+        ),
+      );
+      card.addEventListener("click", (event) =>
+        onOpenTaskDialog(task, event.currentTarget),
+      );
+      eventsLayer.append(card);
+    },
+  );
 }
 
 /**
@@ -217,18 +245,29 @@ export function scrollCalendarToInitialPosition({ tasks, displayedDate }) {
 
   if (isViewingToday) {
     const nowMinutes = minutesSinceStartOfDay(Date.now());
-    const targetTop = Math.max(0, (nowMinutes / 60) * CALENDAR_HOUR_HEIGHT - 132);
+    const targetTop = Math.max(
+      0,
+      (nowMinutes / 60) * CALENDAR_HOUR_HEIGHT - 132,
+    );
     scrollContainer.scrollTop = targetTop;
     return;
   }
 
   const dayTasks = tasks
-    .filter((task) => task.status !== "archived" && task.schedule && belongsToLocalDate(task, displayedDate))
+    .filter(
+      (task) =>
+        task.status !== "archived" &&
+        task.schedule &&
+        belongsToLocalDate(task, displayedDate),
+    )
     .sort((a, b) => a.schedule.startAt - b.schedule.startAt);
 
   if (dayTasks.length) {
     const firstMinutes = minutesSinceStartOfDay(dayTasks[0].schedule.startAt);
-    scrollContainer.scrollTop = Math.max(0, (firstMinutes / 60) * CALENDAR_HOUR_HEIGHT - 44);
+    scrollContainer.scrollTop = Math.max(
+      0,
+      (firstMinutes / 60) * CALENDAR_HOUR_HEIGHT - 44,
+    );
   } else {
     scrollContainer.scrollTop = 0;
   }

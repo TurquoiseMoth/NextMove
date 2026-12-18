@@ -1,11 +1,15 @@
 import { getDatabase, runTransaction } from "./database.js";
 import { canonicalTask, validateStoredTask } from "../domain/task.js";
 import { canonicalFocusSession, isValidFocusSession } from "../domain/focus-session.js";
+import {
+  DEFAULT_ACCENT_COLOR,
+  isAccentColor,
+} from "../domain/appearance.js";
 
 const THEMES = new Set(["system", "light", "dark"]);
 
 /**
- * Replaces tasks, focus sessions and the two portable preferences in one
+ * Replaces tasks, focus sessions and portable preferences in one
  * IndexedDB transaction. A full replacement clears the active timer as part
  * of the settings store instead of leaving a stale timer from the old data.
  */
@@ -13,7 +17,13 @@ export async function replaceAllData({ tasks, focusSessions, settings }) {
   if (!Array.isArray(tasks) || !Array.isArray(focusSessions)) {
     throw new Error("The import data is incomplete.");
   }
-  if (!settings || !THEMES.has(settings.theme) || typeof settings.focusSoundEnabled !== "boolean") {
+  const accentColor = settings?.accentColor ?? DEFAULT_ACCENT_COLOR;
+  if (
+    !settings ||
+    !THEMES.has(settings.theme) ||
+    typeof settings.focusSoundEnabled !== "boolean" ||
+    !isAccentColor(accentColor)
+  ) {
     throw new Error("The imported settings are invalid.");
   }
 
@@ -43,15 +53,13 @@ export async function replaceAllData({ tasks, focusSessions, settings }) {
       for (const session of canonicalSessions) sessionStore.put(session);
       const readSettings = settingsStore.getAll();
       readSettings.onsuccess = () => {
-        const independentSettings = readSettings.result.filter((item) =>
-          typeof item.key === "string" &&
-          (item.key.startsWith("signalRun") ||
-            item.key === "accentColor" ||
-            item.key === "appIcon"),
+        const independentSettings = readSettings.result.filter(
+          (item) => item.key === "onboardingComplete",
         );
         settingsStore.clear();
         settingsStore.put({ key: "theme", value: settings.theme });
         settingsStore.put({ key: "focusSoundEnabled", value: settings.focusSoundEnabled });
+        settingsStore.put({ key: "accentColor", value: accentColor });
         for (const item of independentSettings) settingsStore.put(item);
       };
     },

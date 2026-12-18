@@ -29,7 +29,7 @@ const session = {
   outcome: "completed",
 };
 
-const settings = { theme: "dark", focusSoundEnabled: true };
+const settings = { theme: "dark", focusSoundEnabled: true, accentColor: "#E985A8" };
 
 test("builds and validates a schema version 2 backup", () => {
   const payload = buildBackupPayload({
@@ -51,7 +51,15 @@ test("builds and validates a schema version 2 backup", () => {
     focusSessions: 1,
     theme: "dark",
     focusSoundEnabled: true,
+    accentColor: "#E985A8",
   });
+});
+
+test("legacy version 2 appearance settings default the accent color", () => {
+  const payload = buildBackupPayload({ tasks: [], focusSessions: [], settings });
+  const legacyAppearance = { ...payload, settings: { ...settings } };
+  delete legacyAppearance.settings.accentColor;
+  assert.equal(validateBackupPayload(legacyAppearance).settings.accentColor, "#5DD1CF");
 });
 
 test("backup round-trips task recurrence metadata", () => {
@@ -124,6 +132,14 @@ test("import rejects duplicate ids and invalid settings", () => {
     () => validateBackupPayload({ ...payload, settings: { theme: "system", focusSoundEnabled: "yes" } }),
     /invalid sound preference/,
   );
+  assert.throws(
+    () =>
+      validateBackupPayload({
+        ...payload,
+        settings: { ...settings, accentColor: "#ffffff" },
+      }),
+    /invalid accent color/,
+  );
 });
 
 test("import enforces record-count limits before writing", () => {
@@ -162,7 +178,11 @@ test("legacy version 1 backups import their tasks and default settings", () => {
   const validated = validateBackupPayload(legacy);
   assert.equal(validated.schemaVersion, BACKUP_SCHEMA_VERSION);
   assert.equal(validated.tasks[0].targetDate, undefined);
-  assert.deepEqual(validated.settings, { theme: "system", focusSoundEnabled: false });
+  assert.deepEqual(validated.settings, {
+    theme: "system",
+    focusSoundEnabled: false,
+    accentColor: "#5DD1CF",
+  });
   assert.deepEqual(validated.focusSessions, []);
 });
 

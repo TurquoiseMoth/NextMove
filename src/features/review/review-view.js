@@ -3,19 +3,13 @@ import { getFocusSessions } from "../../data/focus-repository.js";
 import { isValidFocusSession } from "../../domain/focus-session.js";
 import { summarizeActivity } from "../../domain/review.js";
 import { formatLocalDateInput, isSameLocalDay } from "../../domain/schedule.js";
+import { makeElement } from "../../ui/dom.js";
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
   day: "numeric",
   month: "short",
 });
-
-function makeElement(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
 
 export function createReviewView({ showStorageError, onOpenTask }) {
   const focus7 = document.querySelector("#review-focus-7");

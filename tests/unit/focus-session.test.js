@@ -5,6 +5,7 @@ import {
   currentFocusElapsedMs,
   currentFocusRemainingMs,
   formatTimerTime,
+  getTimerMode,
   isValidActiveFocusTimer,
   isValidFocusSession,
   migrateActiveFocusTimer,
@@ -43,6 +44,10 @@ function pausedTimer(overrides = {}) {
 test("validates running and paused timer states", () => {
   assert.equal(isValidActiveFocusTimer(runningTimer()), true);
   assert.equal(isValidActiveFocusTimer(pausedTimer()), true);
+  assert.equal(isValidActiveFocusTimer(runningTimer({ mode: "break", plannedMs: 5 * 60_000, endsAtMs: NOW })), true);
+  assert.equal(isValidActiveFocusTimer(runningTimer({ mode: "nap" })), false);
+  assert.equal(getTimerMode(runningTimer()), "focus");
+  assert.equal(getTimerMode(runningTimer({ mode: "break" })), "break");
   assert.equal(isValidActiveFocusTimer(runningTimer({ plannedMs: 30_000 })), false);
   assert.equal(isValidActiveFocusTimer(runningTimer({ state: "paused" })), false);
   assert.equal(isValidActiveFocusTimer(pausedTimer({ pausedRemainingMs: 21 * 60_000 })), false);

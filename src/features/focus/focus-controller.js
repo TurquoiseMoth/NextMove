@@ -7,18 +7,23 @@ import {
   updateActiveFocusTimer,
 } from "../../data/focus-repository.js";
 import {
+  BREAK_MAX_MINUTES,
   FOCUS_MAX_MINUTES,
   FOCUS_MIN_MINUTES,
+  FOCUS_MODE_BREAK,
+  FOCUS_MODE_FOCUS,
+  FOCUS_OUTCOME_COMPLETED,
   FOCUS_OUTCOME_ENDED_EARLY,
   buildFocusSession,
   currentFocusElapsedMs,
   currentFocusRemainingMs,
   formatTimerTime,
-  isValidActiveFocusTimer,
+  getTimerMode,
   isValidFocusSession,
   makeFocusSessionId,
   migrateActiveFocusTimer,
 } from "../../domain/focus-session.js";
+import { formatLocalTime } from "../../domain/schedule.js";
 import {
   isSoundEnabled,
   loadSoundPreference,
@@ -26,16 +31,54 @@ import {
   subscribeSoundPreference,
 } from "../../services/preferences-service.js";
 import { playCompletionSound, prepareAudio } from "../../services/audio-service.js";
+import { createSvgElement } from "../../ui/dom.js";
 
-const RING_RADIUS = 108;
+const RING_RADIUS = 88;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+const MODE_PRESETS = {
+  [FOCUS_MODE_FOCUS]: [15, 25, 45],
+  [FOCUS_MODE_BREAK]: [5, 10, 15],
+};
+const MODE_MAX_MINUTES = {
+  [FOCUS_MODE_FOCUS]: FOCUS_MAX_MINUTES,
+  [FOCUS_MODE_BREAK]: BREAK_MAX_MINUTES,
+};
+
+/**
+ * Populates the 60 perimeter chronometer ticks once so the dial stays sharp at
+ * any resolution without duplicating SVG markup in index.html.
+ */
+function buildDialTicks(container) {
+  if (!container || container.childElementCount) return;
+  for (let i = 0; i < 60; i += 1) {
+    const isMajor = i % 5 === 0;
+    const angle = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const outer = 108;
+    const inner = isMajor ? 98 : 102;
+    const tick = createSvgElement("line", {
+      x1: (120 + Math.cos(angle) * inner).toFixed(2),
+      y1: (120 + Math.sin(angle) * inner).toFixed(2),
+      x2: (120 + Math.cos(angle) * outer).toFixed(2),
+      y2: (120 + Math.sin(angle) * outer).toFixed(2),
+      class: isMajor ? "focus-dial-tick is-major" : "focus-dial-tick",
+    });
+    container.append(tick);
+  }
+}
 
 export function createFocusController({ announce, showStorageError, clearStorageError }) {
   const focusClock = document.querySelector("#focus-clock");
   const focusTime = document.querySelector("#focus-time");
   const focusProgress = document.querySelector("#focus-progress-value");
+  const focusDialTicks = document.querySelector("#focus-dial-ticks");
+  const focusDialMarker = document.querySelector("#focus-dial-marker");
+  const focusDialKicker = document.querySelector("#focus-dial-kicker");
+  const focusDialMeta = document.querySelector("#focus-dial-meta");
   const focusState = document.querySelector("#focus-state");
+  const focusLengthLabel = document.querySelector("#focus-length-label");
   const startButton = document.querySelector("#focus-start");
+  const takeBreakButton = document.querySelector("#focus-take-break");
+  const backToFocusButton = document.querySelector("#focus-back-to-focus");
   const pauseButton = document.querySelector("#focus-pause");
   const resumeButton = document.querySelector("#focus-resume");
   const finishButton = document.querySelector("#focus-finish");
@@ -44,60 +87,126 @@ export function createFocusController({ announce, showStorageError, clearStorage
   const applyCustomButton = document.querySelector("#apply-custom-duration");
   const durationError = document.querySelector("#focus-duration-error");
   const soundCheckbox = document.querySelector("#focus-sound");
+  const presetButtons = [...document.querySelectorAll(".focus-preset")];
+  const modeButtons = [...document.querySelectorAll(".focus-mode-option")];
 
   let sessions = [];
   let activeTimer = null;
-  let selectedMinutes = 25;
+  let currentMode = FOCUS_MODE_FOCUS;
+  const modeMinutes = {
+    [FOCUS_MODE_FOCUS]: 25,
+    [FOCUS_MODE_BREAK]: 5,
+  };
   let notice = "";
+  let postSessionPrompt = null; // "offer-break" | "offer-focus" | null
   let transitionPending = false;
   let retryAfter = 0;
   let initialized = false;
 
+  buildDialTicks(focusDialTicks);
   focusProgress.style.strokeDasharray = String(RING_LENGTH);
   focusProgress.style.strokeDashoffset = "0";
 
-  function monthMinutesLabel(seconds) {
+  function minutesLabel(seconds) {
     const minutes = Math.round(seconds / 60);
     return `${minutes} min`;
   }
 
+  function activeMode() {
+    return activeTimer ? getTimerMode(activeTimer) : currentMode;
+  }
+
   function render() {
+    const mode = activeMode();
+    const isBreak = mode === FOCUS_MODE_BREAK;
     const isActive = Boolean(activeTimer);
     const isRunning = activeTimer?.state === "running";
+    const selectedMinutes = modeMinutes[mode];
     const remainingMs = activeTimer
       ? currentFocusRemainingMs(activeTimer)
       : selectedMinutes * 60000;
     const plannedMs = activeTimer?.plannedMs ?? selectedMinutes * 60000;
     const fraction = plannedMs > 0 ? Math.min(1, Math.max(0, remainingMs / plannedMs)) : 1;
+    const elapsedFraction = 1 - fraction;
     const remainingMinutes = Math.ceil(remainingMs / 60000);
+    const plannedMinutes = Math.round(plannedMs / 60000);
 
+    focusClock.dataset.mode = mode;
+    focusClock.dataset.state = isRunning ? "running" : isActive ? "paused" : "idle";
     focusTime.textContent = formatTimerTime(remainingMs);
     focusClock.setAttribute(
       "aria-label",
-      `${activeTimer?.state === "paused" ? "Paused, " : ""}${remainingMinutes} ${
+      `${isBreak ? "Break, " : ""}${activeTimer?.state === "paused" ? "Paused, " : ""}${remainingMinutes} ${
         remainingMinutes === 1 ? "minute" : "minutes"
       } remaining`,
     );
-    focusProgress.style.strokeDashoffset = String(RING_LENGTH * (1 - fraction));
+    focusProgress.style.strokeDashoffset = String(RING_LENGTH * elapsedFraction);
+    if (focusDialMarker) {
+      const markerDegrees = elapsedFraction * 360;
+      focusDialMarker.setAttribute("transform", `rotate(${markerDegrees.toFixed(2)} 120 120)`);
+    }
+    if (focusDialKicker) {
+      focusDialKicker.textContent = isBreak ? "Break" : "Focus";
+    }
+    if (focusDialMeta) {
+      focusDialMeta.textContent = isRunning
+        ? `Ends ${formatLocalTime(activeTimer.endsAtMs)}`
+        : isActive
+          ? `${plannedMinutes} min · paused`
+          : `${plannedMinutes} min`;
+    }
     if (remainingMs <= 0) focusClock.dataset.remaining = "0";
     else delete focusClock.dataset.remaining;
 
-    focusState.textContent =
-      notice ||
-      (isRunning ? "In progress" : activeTimer ? "Paused" : "Ready");
+    const defaultStatus = isRunning
+      ? isBreak
+        ? "Break in progress"
+        : "In progress"
+      : isActive
+        ? isBreak
+          ? "Break paused"
+          : "Paused"
+        : isBreak
+          ? "Ready for a break"
+          : "Ready";
+    focusState.textContent = notice || defaultStatus;
 
     startButton.hidden = isActive;
+    startButton.textContent = isBreak ? "Start break" : "Start session";
+    if (takeBreakButton) takeBreakButton.hidden = isActive || postSessionPrompt !== "offer-break";
+    if (backToFocusButton) backToFocusButton.hidden = isActive || postSessionPrompt !== "offer-focus";
     pauseButton.hidden = !isRunning;
     resumeButton.hidden = !activeTimer || isRunning;
     finishButton.hidden = !isActive;
+    finishButton.textContent = isBreak ? "End break" : "Finish early";
     resetButton.hidden = !isActive;
 
-    document.querySelectorAll(".focus-preset").forEach((button) => {
-      const selected = Number(button.dataset.focusMinutes) === selectedMinutes && !isActive;
+    modeButtons.forEach((button) => {
+      const selected = button.dataset.focusMode === mode;
       button.classList.toggle("is-selected", selected);
       button.setAttribute("aria-pressed", String(selected));
       button.disabled = isActive;
     });
+
+    if (focusLengthLabel) {
+      focusLengthLabel.textContent = isBreak ? "Break length" : "Session length";
+    }
+
+    const presets = MODE_PRESETS[mode];
+    presetButtons.forEach((button, index) => {
+      const presetMinutes = presets[index] ?? Number(button.dataset.focusMinutes);
+      button.dataset.focusMinutes = String(presetMinutes);
+      button.textContent = `${presetMinutes} min`;
+      const selected = presetMinutes === selectedMinutes && !isActive;
+      button.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.disabled = isActive;
+    });
+
+    customInput.max = String(MODE_MAX_MINUTES[mode]);
+    if (!isActive && document.activeElement !== customInput) {
+      customInput.value = String(selectedMinutes);
+    }
     customInput.disabled = isActive;
     applyCustomButton.disabled = isActive;
   }
@@ -126,6 +235,7 @@ export function createFocusController({ announce, showStorageError, clearStorage
       return;
     }
     activeTimer = migrated;
+    currentMode = getTimerMode(migrated);
     if (migrated !== stored) {
       await updateActiveFocusTimer(migrated, migrated.sessionId);
     }
@@ -143,15 +253,19 @@ export function createFocusController({ announce, showStorageError, clearStorage
     }
   }
 
-  async function startSession() {
+  async function startSession(requestedMode = currentMode) {
     if (activeTimer || transitionPending) return;
     transitionPending = true;
+    currentMode = requestedMode === FOCUS_MODE_BREAK ? FOCUS_MODE_BREAK : FOCUS_MODE_FOCUS;
     notice = "";
+    postSessionPrompt = null;
+    const selectedMinutes = modeMinutes[currentMode];
     try {
       if (isSoundEnabled()) await prepareAudio();
       const now = Date.now();
       const timer = {
         sessionId: makeFocusSessionId(),
+        mode: currentMode,
         plannedMs: selectedMinutes * 60000,
         state: "running",
         startedAtMs: now,
@@ -163,13 +277,17 @@ export function createFocusController({ announce, showStorageError, clearStorage
       const started = await startActiveFocusTimer(timer);
       if (!started) {
         await loadActiveTimer();
-        notice = "A focus session is already running in another tab.";
+        notice = "A focus timer is already running in another tab.";
         render();
         return;
       }
       activeTimer = timer;
       render();
-      announce(`Focus session started for ${selectedMinutes} minutes`);
+      announce(
+        currentMode === FOCUS_MODE_BREAK
+          ? `Break started for ${selectedMinutes} minutes`
+          : `Focus session started for ${selectedMinutes} minutes`,
+      );
       clearStorageError();
     } catch (error) {
       showStorageError(error.message || "The focus session could not be started.");
@@ -215,7 +333,7 @@ export function createFocusController({ announce, showStorageError, clearStorage
         elapsedBeforeCurrentRunMs: currentFocusElapsedMs(activeTimer, now),
       };
       await saveTransition(timer, activeTimer.sessionId);
-      announce("Focus session paused");
+      announce(getTimerMode(timer) === FOCUS_MODE_BREAK ? "Break paused" : "Focus session paused");
     } finally {
       transitionPending = false;
     }
@@ -234,17 +352,50 @@ export function createFocusController({ announce, showStorageError, clearStorage
         pausedRemainingMs: null,
       };
       await saveTransition(timer, activeTimer.sessionId);
-      announce("Focus session resumed");
+      announce(getTimerMode(timer) === FOCUS_MODE_BREAK ? "Break resumed" : "Focus session resumed");
     } finally {
       transitionPending = false;
     }
   }
 
+  /**
+   * Finalizes focus sessions into IndexedDB Review history, whereas breaks clear
+   * the active timer only so rest periods never inflate recorded Focus totals.
+   */
   async function finalizeSession(requestedOutcome) {
     if (!activeTimer || transitionPending) return;
     transitionPending = true;
     const timer = activeTimer;
+    const mode = getTimerMode(timer);
     try {
+      if (mode === FOCUS_MODE_BREAK) {
+        const remainingMs = currentFocusRemainingMs(timer, Date.now());
+        const naturalComplete =
+          requestedOutcome === FOCUS_OUTCOME_COMPLETED || remainingMs <= 0;
+        const cleared = await clearActiveFocusTimer(timer.sessionId);
+        if (cleared) {
+          activeTimer = null;
+          const soundPlayed = !naturalComplete || !isSoundEnabled() || playCompletionSound();
+          if (naturalComplete) {
+            notice = `Break complete · ${minutesLabel(Math.round(timer.plannedMs / 1000))}${
+              soundPlayed ? "" : " · sound unavailable"
+            }`;
+            postSessionPrompt = "offer-focus";
+          } else {
+            notice = "Break ended. Ready when you want to focus.";
+            postSessionPrompt = "offer-focus";
+          }
+          render();
+          announce(notice);
+          clearStorageError();
+        } else {
+          await loadActiveTimer();
+          notice = "The focus session changed in another tab.";
+          render();
+        }
+        return;
+      }
+
       const session = buildFocusSession(timer, requestedOutcome, Date.now());
       const saved = await finishFocusSession(session, timer.sessionId);
       if (saved) {
@@ -256,10 +407,11 @@ export function createFocusController({ announce, showStorageError, clearStorage
           playCompletionSound();
         notice =
           session.outcome === "completed"
-            ? `Session complete · ${monthMinutesLabel(session.actualSeconds)}${
+            ? `Session complete · ${minutesLabel(session.actualSeconds)}${
                 soundPlayed ? "" : " · sound unavailable"
               }`
-            : `Session ended early · ${monthMinutesLabel(session.actualSeconds)}`;
+            : `Session ended early · ${minutesLabel(session.actualSeconds)}`;
+        postSessionPrompt = session.outcome === "completed" ? "offer-break" : null;
         render();
         announce(notice);
         clearStorageError();
@@ -279,13 +431,17 @@ export function createFocusController({ announce, showStorageError, clearStorage
     if (!activeTimer || transitionPending) return;
     transitionPending = true;
     const timer = activeTimer;
+    const isBreak = getTimerMode(timer) === FOCUS_MODE_BREAK;
     try {
       const cleared = await clearActiveFocusTimer(timer.sessionId);
       if (cleared) {
         activeTimer = null;
-        notice = "Timer reset. This session was not added to Review.";
+        postSessionPrompt = null;
+        notice = isBreak
+          ? "Timer reset."
+          : "Timer reset. This session was not added to Review.";
         render();
-        announce("Focus timer reset");
+        announce(isBreak ? "Break timer reset" : "Focus timer reset");
         clearStorageError();
       } else {
         await loadActiveTimer();
@@ -311,17 +467,31 @@ export function createFocusController({ announce, showStorageError, clearStorage
     render();
   }
 
+  function selectMode(mode) {
+    if (activeTimer) return;
+    currentMode = mode === FOCUS_MODE_BREAK ? FOCUS_MODE_BREAK : FOCUS_MODE_FOCUS;
+    notice = "";
+    postSessionPrompt = null;
+    durationError.textContent = "";
+    render();
+  }
+
   function selectMinutes(minutes) {
     if (activeTimer) return false;
-    selectedMinutes = minutes;
+    modeMinutes[currentMode] = minutes;
     customInput.value = String(minutes);
     notice = "";
+    postSessionPrompt = null;
     durationError.textContent = "";
     render();
     return true;
   }
 
-  document.querySelectorAll(".focus-preset").forEach((button) => {
+  modeButtons.forEach((button) => {
+    button.addEventListener("click", () => selectMode(button.dataset.focusMode));
+  });
+
+  presetButtons.forEach((button) => {
     button.addEventListener("click", () => {
       if (activeTimer) return;
       selectMinutes(Number(button.dataset.focusMinutes));
@@ -331,25 +501,29 @@ export function createFocusController({ announce, showStorageError, clearStorage
   document.querySelector("#custom-duration-form").addEventListener("submit", (event) => {
     event.preventDefault();
     if (activeTimer) return;
+    const maxMinutes = MODE_MAX_MINUTES[currentMode];
     const minutes = Number(customInput.value);
     if (
       !Number.isInteger(minutes) ||
       minutes < FOCUS_MIN_MINUTES ||
-      minutes > FOCUS_MAX_MINUTES
+      minutes > maxMinutes
     ) {
-      durationError.textContent = `Choose a whole number from ${FOCUS_MIN_MINUTES} to ${FOCUS_MAX_MINUTES} minutes.`;
+      durationError.textContent = `Choose a whole number from ${FOCUS_MIN_MINUTES} to ${maxMinutes} minutes.`;
       customInput.focus();
       return;
     }
     durationError.textContent = "";
-    document.querySelectorAll(".focus-preset").forEach((button) => {
-      button.classList.remove("is-selected");
-      button.setAttribute("aria-pressed", "false");
-    });
     selectMinutes(minutes);
   });
 
-  startButton.addEventListener("click", () => void startSession());
+  startButton.addEventListener("click", () => void startSession(currentMode));
+  takeBreakButton?.addEventListener("click", () => {
+    modeMinutes[FOCUS_MODE_BREAK] = 5;
+    void startSession(FOCUS_MODE_BREAK);
+  });
+  backToFocusButton?.addEventListener("click", () => {
+    selectMode(FOCUS_MODE_FOCUS);
+  });
   pauseButton.addEventListener("click", () => void pauseSession());
   resumeButton.addEventListener("click", () => void resumeSession());
   finishButton.addEventListener("click", () => void finalizeSession(FOCUS_OUTCOME_ENDED_EARLY));

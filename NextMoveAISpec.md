@@ -28,7 +28,7 @@ The app is local-first. It does not have accounts, cloud sync, remote analytics,
 
 **NextMove helps a person see what needs doing, decide when it belongs, and move to the next task.**
 
-It is designed for a person managing classes, personal tasks, study sessions, and ordinary daily responsibilities on a phone or laptop. It should remain useful with no internet connection after the first successful load.
+It is designed primarily for students managing classes, study routines, and assignments—while remaining broadly useful for personal tasks and daily responsibilities—on a phone or laptop. It should remain useful with no internet connection after the first successful load.
 
 ### 1.2 Product principles
 
@@ -44,7 +44,7 @@ It is designed for a person managing classes, personal tasks, study sessions, an
 
 - Multi-user accounts, sign-in, cloud synchronization, or collaboration.
 - Google Calendar or Apple Calendar two-way synchronization.
-- Recurring tasks, complex reminders, location triggers, or push infrastructure.
+- Complex reminders, location triggers, or push infrastructure.
 - Project boards, dependencies, labels, priorities, subtasks, or team workflows.
 - Image attachments and camera capture.
 - A mascot with multiple animated moods.
@@ -64,7 +64,9 @@ The main navigation has four destinations:
 | **Focus** | Run a study/work countdown | Start a focus session |
 | **Review** | See completed tasks and actual focus time | Review the last 7 or 30 days |
 
-Settings live behind a small settings control, not as a fifth tab. They contain theme, sound, data backup/restore, and app information.
+Settings live behind a small settings control, not as a fifth tab. They contain theme (`system`, `light`, `dark`), accent color, sound, archived items, JSON backup/restore, install guidance, and app information.
+
+A brief, skippable three-step onboarding introduces Inbox capture, Dayline scheduling, and Next Move / Focus on first launch when no tasks exist yet, and remembers completion in IndexedDB.
 
 ### 2.1 Today
 
@@ -72,11 +74,11 @@ Today is the default landing screen.
 
 Its order is:
 
-1. **Date header** — current date and a quiet control to move to another day.
+1. **Date header** — current date, a quiet control to move to another day, and a 24-hour current-time readout.
 2. **Next Move** — one compact row showing the next open scheduled task using the selection rules below. It may be labelled “In progress” or “Past due”; show “No open scheduled tasks” only when none remain. Do not invent suggestions.
 3. **Today's Dayline** — scheduled tasks arranged chronologically.
-4. **Inbox** — open tasks without a schedule.
-5. **Quick capture** — one obvious way to add a task, without stealing keyboard focus on page load.
+4. **Inbox** — inline quick capture (unscheduled by default) plus open tasks without a schedule, each with a direct `Schedule` action.
+5. **Quick capture** — inline Inbox capture and a New task control (`N` opens the full task editor anywhere; on Today, the floating control scrolls to and focuses inline Inbox capture), without stealing keyboard focus on page load.
 
 A task row displays its title, time when scheduled, and completion control. Tapping the title opens an editor. Completing it updates every view because all views use the same stored record. A completed task remains available in the day's completed section, but it should not visually compete with open work.
 
@@ -95,10 +97,10 @@ A task row displays its title, time when scheduled, and completion control. Tapp
 - No date/time selected → save as an open Inbox task.
 - A complete date + start time + end time on the same local date → save as a scheduled task. Overnight tasks are not supported in release 1; require the end time to remain on the selected date.
 - A partial schedule is not silently accepted. Ask the user to finish it or clear it.
-- When capture is opened from Calendar, prefill the selected date and tapped start time. Prefill a visible 30-minute end time as a convenience, but do not save until the user confirms.
+- When capture or scheduling is opened from Calendar or an Inbox task's `Schedule` action, prefill the selected date and start time (tapped slot on Calendar, or the next free 30-minute slot from Inbox). Prefill a visible 30-minute end time as a suggestion, and never save until the user confirms.
 - A past time may be saved after a clear warning; it is not silently moved to another day.
 - Overlapping tasks are allowed. Warn about the overlap, but do not block it: real schedules can contain concurrent classes or commitments.
-- There are no recurring tasks in release 1.
+- Scheduled tasks support daily, weekly, and custom day/week recurrence to fit study routines. The next occurrence is created atomically only when the current occurrence is completed, skipping missed dates rather than generating overdue duplicates.
 
 **Task actions**
 
@@ -140,7 +142,7 @@ Release 1 uses a **single-day time grid** plus a compact date/month navigator. D
 - Calendar changes update the task record. There is no separate calendar database and no claim of external calendar synchronization.
 - Do not implement drag-and-drop in release 1. Editing a task through a form is easier to make accessible and less error-prone.
 
-The 24-hour grid is a view of tasks, not a calendar-event import system. All-day events and recurring events are outside the first-release data model.
+The 24-hour grid is a view of tasks, not a calendar-event import system. All-day events and external calendar sync remain outside the first-release data model; recurring tasks appear on the calendar as their current stored occurrence.
 
 ### 2.4 Focus
 
@@ -148,10 +150,10 @@ Focus is a small timer, not a full ambient productivity suite.
 
 **Controls**
 
-- Presets: 15, 25, and 45 minutes.
-- Custom duration: 1–180 minutes.
-- Start, pause, resume, finish early, and reset.
-- Optional sound toggle. Sound starts disabled until the user enables it.
+- Mode selector: **Focus** (presets 15, 25, 45 min; custom 1–180 min) and **Break** (presets 5, 10, 15 min; custom 1–60 min).
+- Start, pause, resume, finish early (`Finish early` / `End break`), and reset, plus quick one-tap transitions after natural completion (`Take a 5 min break` / `Back to Focus`).
+- Break timers use the same timestamp-authoritative recovery across reloads, but clear without writing into `focusSessions` so rest intervals never inflate Focus totals in Review.
+- Optional sound toggle. Sound is enabled by default in preferences and only plays after a user gesture has unlocked Web Audio while the app is open.
 - Optional vibration only when the browser exposes the Vibration API; never make vibration a required completion signal.
 
 **Timer correctness**
@@ -170,7 +172,7 @@ A session ended early is recorded as an early stop with its actual elapsed durat
 
 - Use one restrained completion sound only after the user has enabled sound and the browser has successfully started an audio context from a user gesture.
 - Do not play sound automatically on page load.
-- Do not use a mascot transformation at every 25% milestone. A clean progress ring or elapsed track is enough.
+- Do not use a mascot transformation at every 25% milestone. A calibrated chronometer dial with a route-marker indicator and target end-time readout (`Ends HH:MM`) fits NextMove's editorial paper-and-ink identity cleanly.
 - The completion message should state the fact, e.g. `Session complete · 25 min`.
 
 ### 2.5 Review
@@ -195,24 +197,25 @@ The interface should feel like a thoughtfully laid-out field notebook, not a res
 Use:
 
 - Warm neutral surfaces and dark readable text.
-- One recognizable blue accent for the active route and primary actions.
+- Coordinated accent palettes (Aqua `#5DD1CF` by default, plus Blue, Amber, Violet, Green, Rose, Coral, and Slate) for the active route, primary actions, `theme-color`, and the original NextMove icon in-app and in the browser tab. Note honestly in Settings that installed Home Screen icons may remain cached by the platform from when the app was added.
 - Muted amber only for time/attention cues; red only for destructive or error states.
-- Fine divider lines and restrained borders instead of stacked floating cards.
-- A system sans-serif stack initially. Self-host a font later only if a real design need appears.
-- Consistent spacing and a small set of corner radii.
+- Clear outlined task cards with crisp ink borders (`--line-strong`), soft tonal schedule blocks on Calendar, dashed half-hour grid lines, and restrained shadows rather than stacked floating cards.
+- Locally bundled Atkinson Hyperlegible for display headings and prominent numerals, paired with the system UI sans-serif stack for general copy.
+- Consistent spacing, subtle motion (honoring `prefers-reduced-motion`), and a small set of corner radii.
 
-Suggested starting tokens (validate contrast in the implementation; these are a starting point, not proof of accessibility):
+Implemented default palette tokens (validated at ≥4.5:1 contrast across all 8 accent palettes in both light and dark themes):
 
 | Token | Light theme | Dark theme | Use |
 |---|---|---|---|
 | `--bg` | `#F5F4EF` | `#151916` | Page background |
 | `--surface` | `#FFFFFF` | `#202722` | Main surfaces |
 | `--text` | `#202521` | `#F1F3EF` | Primary text |
-| `--muted` | `#626B64` | `#ADB7AF` | Secondary text |
-| `--line` | `#DADDD6` | `#39443C` | Dividers and grid |
-| `--accent` | `#315BCB` | `#91A9FF` | Active route and primary action |
-| `--accent-soft` | `#E8EDFF` | `#29375D` | Subtle active surface |
-| `--warning` | `#865B0B` | `#F0C36A` | Time warnings |
+| `--muted` | `#59625B` | `#ADB7AF` | Secondary text |
+| `--line` | `#DADCD6` | `#39443C` | Dividers and card outlines |
+| `--accent` | `#5DD1CF` | `#5DD1CF` | Default accent (Aqua) for primary controls and route markers |
+| `--accent-strong` | `#155E5C` | `#9CE9E5` | High-contrast accent text and active borders |
+| `--accent-soft` | `#E1F5F2` | `#214342` | Subtle active surface |
+| `--warning` | `#7A5210` | `#F0C36A` | Time warnings |
 | `--danger` | `#A33F39` | `#F08D84` | Delete and error |
 
 Do not use a colour as the only indicator of task state. Check text contrast against WCAG AA targets: 4.5:1 for normal text and 3:1 for large text and meaningful UI graphics. Verify the final values with a contrast checker after implementation.
@@ -368,7 +371,7 @@ A cancelled/reset session is not added to Review. An early-ended session may con
 
 **Settings record**
 
-Store only small preferences: theme (`system`, `light`, `dark`), sound enabled/disabled, and the active timer recovery state described above. Do not store secrets.
+Store only small preferences: theme (`system`, `light`, `dark`), accent color (`#5DD1CF` default or one of the 8 supported palettes), sound enabled/disabled (on by default), `onboardingComplete` boolean, and the active timer recovery state described above. Do not store secrets. Older schema-v2 backups without `accentColor` default safely to `#5DD1CF`, and backup replacement preserves `onboardingComplete`.
 
 ### 4.4 Persistence rules
 
@@ -414,7 +417,8 @@ The service worker exists to cache the app shell. It is not a permanently runnin
 - Use a navigation strategy that tries the network and falls back to the cached shell/offline page. Do not let a failed network request strand an already-installed user on a blank screen.
 - Cache only approved same-origin application assets. Do not cache arbitrary user data or unknown cross-origin responses.
 - Delete obsolete app-shell caches during activation.
-- Handle service-worker updates deliberately. If a new version is waiting, notify the user and let them reload at a safe point rather than unexpectedly replacing code while a task form is open.
+- Handle service-worker updates quietly and deliberately. Check for updates on startup (throttled), reconnect, window focus, and visibility return. If a new version is waiting, notify the user and let them reload at a safe point—disabling the reload control while task, settings, import, or onboarding dialogs are open so unsaved work is never discarded.
+- Support browser install prompts (`beforeinstallprompt`) when offered by the browser; never promise silent installation, and provide clear manual Home Screen guidance otherwise.
 - Test the first installation, update path, offline reload, and recovery from a failed cache install.
 
 Offline is available only after the user has successfully loaded the app at least once and the required assets have been cached. A first-time visit with no connection cannot download an app that the device has never seen.

@@ -43,12 +43,6 @@
             <span>Review</span>
           </button>
 
-          <div class="nav-divider" aria-hidden="true"></div>
-          <button class="nav-item nav-break" type="button" data-tab="game" title="Take a break — Pulse Grid">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="5" height="5" rx="1"/><rect x="15" y="4" width="5" height="5" rx="1"/><rect x="4" y="15" width="5" height="5" rx="1"/><rect x="15" y="15" width="5" height="5" rx="1"/><circle cx="12" cy="12" r="1.4"/></svg>
-            <span>Take a break</span>
-          </button>
-
           <button class="nav-settings" id="open-settings" type="button" aria-label="Open settings">
             <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/></svg>
             <span>Settings</span>
@@ -111,17 +105,21 @@
                 <span id="inbox-count" class="section-count">0 open</span>
               </div>
               <p class="inbox-description">Open tasks without a scheduled time.</p>
+              <form class="inbox-quick-capture" id="inbox-quick-capture">
+                <label class="live-region" for="inbox-quick-title">Add a task to the Inbox</label>
+                <input
+                  id="inbox-quick-title"
+                  name="title"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Add a task…"
+                  aria-describedby="inbox-quick-error"
+                >
+                <button class="primary-button" type="submit">Add</button>
+                <span class="form-error" id="inbox-quick-error" role="alert"></span>
+              </form>
               <ul class="inbox-list" id="inbox-list"></ul>
 
-              <section class="break-card" aria-labelledby="break-card-heading">
-                <p class="eyebrow">Take a break</p>
-                <h2 id="break-card-heading">Pulse Grid</h2>
-                <p class="break-card-copy">A 45-second tapping game. Follow the glowing tile and build your combo.</p>
-                <div class="break-card-meta">
-                  <span>Best <strong id="today-game-best">—</strong></span>
-                  <button class="text-button" type="button" data-open-game>Play</button>
-                </div>
-              </section>
             </aside>
           </div>
         </section>
@@ -146,7 +144,6 @@
 
             <div class="calendar-header-tools">
               <span class="calendar-summary" id="calendar-summary">0 scheduled tasks</span>
-              <button class="text-button mobile-section-break" type="button" data-open-game>Take a break</button>
               <label class="calendar-date-label">
                 <span class="live-region">Choose a date</span>
                 <input class="calendar-date-picker" id="calendar-date-picker" type="date" aria-label="Jump to date">
@@ -179,13 +176,17 @@
               <h1 id="focus-heading">Focus</h1>
               <p class="feature-description">Choose a length, then start when you are ready.</p>
             </div>
-            <button class="text-button mobile-section-break" type="button" data-open-game>Take a break</button>
           </header>
 
           <section class="focus-workspace" aria-label="Focus timer">
             <div class="focus-duration">
+              <p class="control-label" id="focus-mode-label">Mode</p>
+              <div class="focus-mode-segmented" role="group" aria-labelledby="focus-mode-label">
+                <button class="focus-mode-option is-selected" type="button" data-focus-mode="focus" aria-pressed="true">Focus</button>
+                <button class="focus-mode-option" type="button" data-focus-mode="break" aria-pressed="false">Break</button>
+              </div>
               <p class="control-label" id="focus-length-label">Session length</p>
-              <div class="focus-presets" role="group" aria-label="Focus session length">
+              <div class="focus-presets" role="group" aria-label="Timer length presets">
                 <button class="focus-preset" type="button" data-focus-minutes="15" aria-pressed="false">15 min</button>
                 <button class="focus-preset is-selected" type="button" data-focus-minutes="25" aria-pressed="true">25 min</button>
                 <button class="focus-preset" type="button" data-focus-minutes="45" aria-pressed="false">45 min</button>
@@ -199,19 +200,32 @@
                 </div>
                 <p class="form-error" id="focus-duration-error" role="alert"></p>
               </form>
+              <p class="focus-mode-note" id="focus-mode-note">Focus sessions are recorded in Review. Breaks give your mind a rest without changing Focus totals.</p>
             </div>
 
             <div class="focus-clock-area">
-              <div class="focus-clock" id="focus-clock" role="timer" aria-label="25 minutes remaining">
+              <div class="focus-clock" id="focus-clock" data-mode="focus" role="timer" aria-label="25 minutes remaining">
                 <svg class="focus-progress" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
-                  <circle class="focus-progress-track" cx="120" cy="120" r="108"></circle>
-                  <circle class="focus-progress-value" id="focus-progress-value" cx="120" cy="120" r="108"></circle>
+                  <circle class="focus-dial-face" cx="120" cy="120" r="114"></circle>
+                  <g class="focus-dial-ticks" id="focus-dial-ticks"></g>
+                  <circle class="focus-progress-track" cx="120" cy="120" r="88"></circle>
+                  <circle class="focus-progress-value" id="focus-progress-value" cx="120" cy="120" r="88"></circle>
+                  <g class="focus-dial-marker" id="focus-dial-marker" transform="rotate(0 120 120)">
+                    <circle class="focus-dial-marker-ring" cx="120" cy="32" r="6.5"></circle>
+                    <circle class="focus-dial-marker-core" cx="120" cy="32" r="2.6"></circle>
+                  </g>
                 </svg>
-                <span class="focus-time" id="focus-time" aria-hidden="true">25:00</span>
+                <div class="focus-dial-readout" aria-hidden="true">
+                  <span class="focus-dial-kicker" id="focus-dial-kicker">Focus</span>
+                  <span class="focus-time" id="focus-time">25:00</span>
+                  <span class="focus-dial-meta" id="focus-dial-meta">25 min</span>
+                </div>
               </div>
               <p class="focus-state" id="focus-state" aria-live="polite">Ready</p>
               <div class="focus-actions">
                 <button class="primary-button focus-primary-action" type="button" id="focus-start">Start session</button>
+                <button class="text-button" type="button" id="focus-take-break" hidden>Take a 5 min break</button>
+                <button class="text-button" type="button" id="focus-back-to-focus" hidden>Back to Focus</button>
                 <button class="text-button" type="button" id="focus-pause" hidden>Pause</button>
                 <button class="text-button" type="button" id="focus-resume" hidden>Resume</button>
                 <button class="text-button" type="button" id="focus-finish" hidden>Finish early</button>
@@ -240,7 +254,6 @@
               <button class="review-period-option is-selected" type="button" data-review-days="7" aria-pressed="true">7 days</button>
               <button class="review-period-option" type="button" data-review-days="30" aria-pressed="false">30 days</button>
             </div>
-            <button class="text-button mobile-section-break" type="button" data-open-game>Take a break</button>
           </header>
 
           <div class="review-summary" aria-label="Activity totals">
@@ -275,147 +288,6 @@
           </section>
         </section>
 
-        <section class="tab-panel game-panel" id="signal-run-panel" data-panel="game" aria-labelledby="signal-run-heading" hidden>
-          <header class="feature-header game-header">
-            <div>
-              <p class="eyebrow">Take a break</p>
-              <h1 id="signal-run-heading">Pulse Grid</h1>
-              <p class="feature-description">Tap the glowing tile before it moves. Forty-five seconds, no pressure.</p>
-            </div>
-            <button class="text-button" id="signal-run-exit-top" type="button">Back to NextMove</button>
-          </header>
-
-          <div class="game-layout">
-            <div class="game-main">
-              <section class="game-phase game-ready" id="signal-run-ready" aria-labelledby="game-ready-title">
-                <p class="game-kicker">45-second round</p>
-                <h2 id="game-ready-title">One glowing tile. Tap it fast.</h2>
-                <p class="game-ready-copy">
-                  Every hit grows your combo multiplier (up to ×5) and transforms the center icon.
-                  A wrong tap or missed tile resets the combo, never your score.
-                </p>
-                <div class="game-ready-records">
-                  <div class="game-record-item">
-                    <span class="game-record-label">Personal best</span>
-                    <strong class="game-record-value" id="game-ready-best">—</strong>
-                  </div>
-                  <div class="game-record-item">
-                    <span class="game-record-label">Last round</span>
-                    <strong class="game-record-value" id="game-ready-last">—</strong>
-                  </div>
-                </div>
-                <button class="primary-button game-play-button" id="signal-run-play" type="button">Play 45 seconds</button>
-                <p class="game-keyboard-hint">Keyboard: arrows move, Enter taps, number keys 1–9 jump, P pauses.</p>
-              </section>
-
-              <section class="game-phase game-live" id="signal-run-live" aria-label="Pulse Grid round in progress" hidden>
-                <p class="game-countdown" id="signal-run-countdown" role="status" hidden></p>
-                <div class="game-hud" aria-label="Round status">
-                  <div class="game-hud-item">
-                    <span class="game-hud-label">Time</span>
-                    <strong class="game-hud-value" id="signal-run-time">0:45</strong>
-                  </div>
-                  <div class="game-hud-item">
-                    <span class="game-hud-label">Score</span>
-                    <strong class="game-hud-value" id="signal-run-score">0</strong>
-                  </div>
-                  <div class="game-hud-item">
-                    <span class="game-hud-label">Combo</span>
-                    <strong class="game-hud-value" id="signal-run-combo">×1</strong>
-                    <span class="game-hud-note" id="signal-run-combo-note">0 hits</span>
-                  </div>
-                  <div class="game-time-track" aria-hidden="true"><span id="signal-run-time-fill"></span></div>
-                </div>
-
-                <div class="signal-grid" id="signal-run-grid" role="group" aria-label="Pulse Grid tiles. Use arrow keys to move and Enter to tap.">
-                  <button class="signal-tile" type="button" data-tile-index="0" aria-label="Row 1, column 1: empty" tabindex="0"></button>
-                  <button class="signal-tile" type="button" data-tile-index="1" aria-label="Row 1, column 2: empty" tabindex="-1"></button>
-                  <button class="signal-tile" type="button" data-tile-index="2" aria-label="Row 1, column 3: empty" tabindex="-1"></button>
-                  <button class="signal-tile" type="button" data-tile-index="3" aria-label="Row 2, column 1: empty" tabindex="-1"></button>
-                  <button class="signal-tile" type="button" data-tile-index="4" aria-label="Row 2, column 2: empty" tabindex="-1"></button>
-                  <button class="signal-tile" type="button" data-tile-index="5" aria-label="Row 2, column 3: empty" tabindex="-1"></button>
-                  <button class="signal-tile" type="button" data-tile-index="6" aria-label="Row 3, column 1: empty" tabindex="-1"></button>
-                  <button class="signal-tile" type="button" data-tile-index="7" aria-label="Row 3, column 2: empty" tabindex="-1"></button>
-                  <button class="signal-tile" type="button" data-tile-index="8" aria-label="Row 3, column 3: empty" tabindex="-1"></button>
-                </div>
-
-                <div class="game-live-actions">
-                  <button class="primary-button" id="signal-run-pause" type="button">Pause</button>
-                  <button class="text-button" id="signal-run-exit" type="button">Exit game</button>
-                </div>
-              </section>
-
-              <section class="game-phase game-paused" id="signal-run-paused" aria-labelledby="game-paused-title" hidden>
-                <p class="game-kicker">Round paused</p>
-                <h2 id="game-paused-title">The clock is stopped.</h2>
-                <p class="game-paused-copy" id="signal-run-paused-copy">Take your time. Nothing is counting.</p>
-                <div class="game-paused-time">
-                  <span>Time left</span>
-                  <strong id="signal-run-paused-time">0:00</strong>
-                </div>
-                <div class="game-phase-actions">
-                  <button class="primary-button" id="signal-run-resume" type="button">Resume</button>
-                  <button class="text-button" id="signal-run-restart" type="button">Restart</button>
-                  <button class="text-button" id="signal-run-exit-paused" type="button">Exit game</button>
-                </div>
-              </section>
-
-              <section class="game-phase game-result" id="signal-run-result" aria-labelledby="game-result-title" hidden>
-                <p class="game-kicker">Round complete</p>
-                <h2 id="game-result-title">Nice run.</h2>
-                <p class="game-result-record" id="signal-run-record" hidden>New personal best</p>
-                <p class="game-result-score" id="signal-run-final-score">0</p>
-                <p class="game-result-caption">points</p>
-                <div class="game-result-meta">
-                  <div class="game-record-item">
-                    <span class="game-record-label">Personal best</span>
-                    <strong class="game-record-value" id="signal-run-final-best">—</strong>
-                  </div>
-                  <div class="game-record-item">
-                    <span class="game-record-label">Best combo</span>
-                    <strong class="game-record-value" id="signal-run-final-combo">0</strong>
-                  </div>
-                  <div class="game-record-item">
-                    <span class="game-record-label">Hits</span>
-                    <strong class="game-record-value" id="signal-run-final-hits">0</strong>
-                  </div>
-                </div>
-                <div class="game-phase-actions">
-                  <button class="primary-button" id="signal-run-again" type="button">Play again</button>
-                  <button class="text-button" id="signal-run-return" type="button">Back to NextMove</button>
-                </div>
-              </section>
-            </div>
-
-            <aside class="game-side" aria-label="Pulse Grid information">
-              <section class="game-side-card" aria-labelledby="game-how-title">
-                <h2 id="game-how-title">How it works</h2>
-                <ol class="game-how-list">
-                  <li>Tap the glowing tile before it moves.</li>
-                  <li>Consecutive hits build a multiplier of up to ×5 and transform the center icon.</li>
-                  <li>A wrong tap or missed tile breaks the combo, not your score.</li>
-                  <li>Pause or exit at any time. Paused time never counts.</li>
-                </ol>
-              </section>
-              <section class="game-side-card" aria-labelledby="game-records-title">
-                <h2 id="game-records-title">Your records</h2>
-                <dl class="game-side-stats">
-                  <div><dt>Best</dt><dd id="signal-run-side-best">—</dd></div>
-                  <div><dt>Last</dt><dd id="signal-run-side-last">—</dd></div>
-                  <div><dt>Rounds</dt><dd id="signal-run-side-rounds">0</dd></div>
-                </dl>
-              </section>
-              <section class="game-side-card" aria-labelledby="game-sound-title">
-                <h2 id="game-sound-title">Sound</h2>
-                <label class="toggle-row">
-                  <input id="signal-run-sound" type="checkbox">
-                  <span>Play quiet tones during the round</span>
-                </label>
-                <p class="game-side-note">Off by default. Sound only plays while this screen is open.</p>
-              </section>
-            </aside>
-          </div>
-        </section>
       </main>
 
       <nav class="mobile-nav" aria-label="Primary navigation">
@@ -445,6 +317,30 @@
       <span class="capture-label">New task</span>
       <kbd class="capture-kbd" aria-hidden="true">N</kbd>
     </button>
+
+    <dialog class="onboarding-dialog" id="onboarding-dialog" aria-labelledby="onboarding-title">
+      <div class="onboarding-progress" id="onboarding-progress" aria-live="polite">Step 1 of 3</div>
+      <section class="onboarding-step" data-onboarding-step="0">
+        <p class="eyebrow">A calmer way to plan</p>
+        <h2 id="onboarding-title">Capture first. Sort when ready.</h2>
+        <p>Add a task straight to your Inbox. You can decide when it belongs in your day later.</p>
+      </section>
+      <section class="onboarding-step" data-onboarding-step="1" hidden>
+        <p class="eyebrow">Make time for it</p>
+        <h2 id="onboarding-title-2">Give tasks a place in your Dayline.</h2>
+        <p>Schedule from the Inbox or Calendar. NextMove suggests a free 30-minute slot; you choose whether to save it.</p>
+      </section>
+      <section class="onboarding-step" data-onboarding-step="2" hidden>
+        <p class="eyebrow">Your next move</p>
+        <h2 id="onboarding-title-3">Focus on one thing at a time.</h2>
+        <p>Next Move shows your next scheduled task. Use Focus when you’re ready, and adjust the session length whenever you like.</p>
+      </section>
+      <div class="onboarding-actions">
+        <button class="text-button" type="button" id="onboarding-skip">Skip</button>
+        <button class="text-button" type="button" id="onboarding-back" hidden>Back</button>
+        <button class="primary-button" type="button" id="onboarding-next">Continue</button>
+      </div>
+    </dialog>
 
     <dialog class="task-dialog" id="task-dialog" aria-labelledby="task-dialog-title">
       <form id="task-form" novalidate>
@@ -548,14 +444,12 @@
             <button type="button" class="accent-option" data-accent-value="#7C9EFF" aria-label="Blue accent" aria-pressed="false"></button>
             <button type="button" class="accent-option" data-accent-value="#F0A35A" aria-label="Amber accent" aria-pressed="false"></button>
             <button type="button" class="accent-option" data-accent-value="#C084FC" aria-label="Violet accent" aria-pressed="false"></button>
+            <button type="button" class="accent-option" data-accent-value="#70B77E" aria-label="Green accent" aria-pressed="false"></button>
+            <button type="button" class="accent-option" data-accent-value="#E985A8" aria-label="Rose accent" aria-pressed="false"></button>
+            <button type="button" class="accent-option" data-accent-value="#EF8172" aria-label="Coral accent" aria-pressed="false"></button>
+            <button type="button" class="accent-option" data-accent-value="#6E9FB7" aria-label="Slate accent" aria-pressed="false"></button>
           </div>
-          <p class="settings-label">App icon</p>
-          <div class="icon-segmented" role="group" aria-label="App icon" id="icon-segmented">
-            <button type="button" class="icon-option is-active" data-icon-value="default" aria-label="Default NextMove icon" aria-pressed="true"><img src="assets/icons/icon.svg" alt="" width="32" height="32"></button>
-            <button type="button" class="icon-option" data-icon-value="orbit" aria-label="Orbit NextMove icon" aria-pressed="false"><img src="assets/icons/icon-orbit.svg" alt="" width="32" height="32"></button>
-            <button type="button" class="icon-option" data-icon-value="chevron" aria-label="Chevron NextMove icon" aria-pressed="false"><img src="assets/icons/icon-chevron.svg" alt="" width="32" height="32"></button>
-          </div>
-          <p class="settings-note">Your accent is used throughout the app. The icon choice updates the browser tab and in-app navigation.</p>
+          <p class="settings-note">Your accent updates the original NextMove icon in the app and browser tab. Some devices keep the installed Home Screen icon from when the app was added.</p>
         </section>
 
         <section class="settings-section" aria-labelledby="settings-sound-heading">
@@ -579,7 +473,7 @@
             <span class="settings-hint">JSON · local only</span>
           </div>
           <p class="settings-note">
-            A backup includes tasks, focus sessions, theme and sound preference. Import validates
+            A backup includes tasks, focus sessions, theme, accent color and sound preference. Import validates
             the whole file before replacing anything.
           </p>
           <div class="backup-actions">
@@ -620,6 +514,10 @@
               <dd>IndexedDB on this browser profile. Back up before clearing site data.</dd>
             </div>
           </dl>
+          <div class="install-app-actions">
+            <button class="text-button" type="button" id="install-app-button" hidden>Install NextMove</button>
+            <p class="settings-note" id="install-app-note">Install availability depends on your browser. Use its menu to add NextMove to your Home Screen when offered.</p>
+          </div>
         </section>
       </div>
     </dialog>
@@ -648,7 +546,7 @@
     </dialog>
 
     <div class="update-banner" id="update-banner" role="status" hidden>
-      <span>A new version of NextMove is ready.</span>
+      <span id="update-banner-message">A new version of NextMove is ready.</span>
       <button type="button" id="update-reload">Reload</button>
     </div>
     <div class="undo-toast" id="undo-toast" role="status" hidden>

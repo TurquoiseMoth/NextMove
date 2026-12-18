@@ -102,10 +102,51 @@ export function createFocusController({ announce, showStorageError, clearStorage
   let transitionPending = false;
   let retryAfter = 0;
   let initialized = false;
+  let dialFrame = null;
+  const reducedMotionQuery =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
 
   buildDialTicks(focusDialTicks);
   focusProgress.style.strokeDasharray = String(RING_LENGTH);
   focusProgress.style.strokeDashoffset = "0";
+
+  function paintDial(elapsedFraction) {
+    const clamped = Math.min(1, Math.max(0, elapsedFraction));
+    const elapsedTurn = clamped * 360;
+    focusProgress.style.strokeDashoffset = String(RING_LENGTH * clamped);
+    // Keep the dash start on the knob. A fixed -90° rotation draws the
+    // remaining arc from 12 o'clock, which leaves the knob in the middle of it.
+    focusProgress.style.transform = `rotate(${(-90 + elapsedTurn).toFixed(2)}deg)`;
+    if (focusDialMarker) {
+      focusDialMarker.style.transform = `rotate(${elapsedTurn.toFixed(2)}deg)`;
+    }
+  }
+
+  function stopDialAnimation() {
+    if (dialFrame === null) return;
+    window.cancelAnimationFrame(dialFrame);
+    dialFrame = null;
+  }
+
+  function runDialAnimation() {
+    dialFrame = null;
+    if (!activeTimer || activeTimer.state !== "running") return;
+    const elapsedMs = currentFocusElapsedMs(activeTimer, Date.now());
+    paintDial(activeTimer.plannedMs > 0 ? elapsedMs / activeTimer.plannedMs : 1);
+    dialFrame = window.requestAnimationFrame(runDialAnimation);
+  }
+
+  function syncDialAnimation(isRunning) {
+    if (!isRunning || reducedMotionQuery?.matches) {
+      stopDialAnimation();
+      return;
+    }
+    if (dialFrame === null) {
+      dialFrame = window.requestAnimationFrame(runDialAnimation);
+    }
+  }
 
   function minutesLabel(seconds) {
     const minutes = Math.round(seconds / 60);
@@ -140,11 +181,8 @@ export function createFocusController({ announce, showStorageError, clearStorage
         remainingMinutes === 1 ? "minute" : "minutes"
       } remaining`,
     );
-    focusProgress.style.strokeDashoffset = String(RING_LENGTH * elapsedFraction);
-    if (focusDialMarker) {
-      const markerDegrees = elapsedFraction * 360;
-      focusDialMarker.setAttribute("transform", `rotate(${markerDegrees.toFixed(2)} 120 120)`);
-    }
+    paintDial(elapsedFraction);
+    syncDialAnimation(isRunning);
     if (focusDialKicker) {
       focusDialKicker.textContent = isBreak ? "Break" : "Focus";
     }

@@ -386,14 +386,16 @@ dialog:focus-visible {
 }
 
 .sidebar-reopen {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 10px;
+  width: fit-content;
   min-height: 44px;
-  margin-bottom: 16px;
-  padding: 0 12px 0 8px;
+  margin-bottom: 18px;
+  margin-left: max(0px, calc((100% - 1120px) / 2));
+  padding: 0 14px 0 8px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: 999px;
   background: var(--surface);
   color: var(--text);
   font-size: var(--text-small);
@@ -427,8 +429,7 @@ dialog:focus-visible {
   width: 100%;
   margin-left: 0;
 }
-.tab-panel,
-.sidebar-reopen {
+.tab-panel {
   max-width: 1120px;
   margin-inline: auto;
 }
@@ -529,6 +530,7 @@ dialog:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 .date-title-block {
+  flex: 1;
   min-width: 0;
 }
 .day-name {
@@ -543,6 +545,7 @@ dialog:focus-visible {
 .date-heading-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
 }
@@ -1582,9 +1585,13 @@ dialog:focus-visible {
 .focus-progress-value {
   stroke: var(--accent);
   stroke-linecap: butt;
+  transform-box: view-box;
+  transform-origin: center;
   transform: rotate(-90deg);
-  transform-origin: 120px 120px;
-  transition: stroke-dashoffset 420ms ease-out;
+}
+.focus-dial-marker {
+  transform-box: view-box;
+  transform-origin: center;
 }
 .focus-dial-marker-ring {
   fill: var(--surface);
@@ -2737,8 +2744,7 @@ dialog::backdrop {
   }
   .nav-item,
   .nav-settings,
-  .mobile-nav-item,
-  .focus-progress-value {
+  .mobile-nav-item {
     transition: none;
   }
   *,

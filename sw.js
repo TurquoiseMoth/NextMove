@@ -1,4 +1,4 @@
-const CACHE_VERSION = "nextmove-v8";
+const CACHE_VERSION = "nextmove-v9";
 const APP_SHELL = [
   "./",
   "./index.html",
